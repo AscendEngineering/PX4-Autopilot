@@ -48,6 +48,7 @@
 #include <sys/cdefs.h>
 #include <hardware/rp23xx_memorymap.h>
 #include <hardware/rp23xx_watchdog.h>
+#include <hardware/rp23xx_psm.h>
 
 #define RPI_ROM_CODE(c1, c2)			((uint32_t)(c1) | ((uint32_t)(c2) << 8))
 #define RPI_ROM_FUNC_CONNECT_INTERNAL_FLASH	RPI_ROM_CODE('I', 'F')
@@ -67,7 +68,15 @@
 #define RPI_FLASH_BASE				RP23XX_FLASH_BASE	/* XIP window, cached */
 #define RPI_BOOTRAM_BASE			RP23XX_BOOTRAM_BASE
 #define RPI_XIP_SETUP_BYTES			256u			/* 5.4.8.10 */
-#define RPI_BOOT_SIGNATURE_REG			RP23XX_WATCHDOG_SCRATCH(0)	/* survives SYSRESETREQ, not power-on */
+#define RPI_BOOT_SIGNATURE_REG			RP23XX_WATCHDOG_SCRATCH(0)	/* survives a soft reset, not power-on */
+
+/* Watchdog reset of the whole chip. The oscillators are not reset, as in the Pico SDK. */
+#define RPI_PSM_WDSEL_REG			RP23XX_PSM_WDSEL
+#define RPI_PSM_WDSEL_ALL			(RP23XX_PSM_WDSEL_BITS & ~(RP23XX_PSM_ROSC | RP23XX_PSM_XOSC))
+#define RPI_WATCHDOG_CTRL_REG			RP23XX_WATCHDOG_CTRL
+#define RPI_WATCHDOG_CTRL_ENABLE		RP23XX_WATCHDOG_CTRL_ENABLE
+#define RPI_WATCHDOG_CTRL_TRIGGER		RP23XX_WATCHDOG_CTRL_TRIGGER
+#define RPI_WATCHDOG_BOOT_MAGIC_REG		RP23XX_WATCHDOG_SCRATCH(4)	/* ROM vector boot magic */
 
 #define RPI_REBOOT2_FLAG_REBOOT_TYPE_BOOTSEL	0x0002u
 #define RPI_REBOOT2_FLAG_NO_RETURN_ON_SUCCESS	0x0100u

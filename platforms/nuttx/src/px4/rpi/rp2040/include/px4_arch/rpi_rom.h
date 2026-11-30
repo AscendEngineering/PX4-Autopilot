@@ -48,6 +48,7 @@
 #include <sys/cdefs.h>
 #include <hardware/rp2040_memorymap.h>
 #include <hardware/rp2040_watchdog.h>
+#include <hardware/rp2040_psm.h>
 
 #define RPI_ROM_CODE(c1, c2)			((uint32_t)(c1) | ((uint32_t)(c2) << 8))
 #define RPI_ROM_FUNC_CONNECT_INTERNAL_FLASH	RPI_ROM_CODE('I', 'F')
@@ -66,6 +67,14 @@
 #define RPI_FLASH_BASE				RP2040_FLASH_BASE
 #define RPI_XIP_SETUP_BYTES			256u		/* boot2, datasheet 2.8.1.2 */
 #define RPI_BOOT_SIGNATURE_REG			(RP2040_WATCHDOG_BASE + RP2040_WATCHDOG_SCRATCH0_OFFSET)
+
+/* Watchdog reset of the whole chip. The oscillators are not reset, as in the Pico SDK. */
+#define RPI_PSM_WDSEL_REG			RP2040_PSM_WDSEL
+#define RPI_PSM_WDSEL_ALL			(0x0001ffffu & ~(RP2040_PSM_ROSC | RP2040_PSM_XOSC))
+#define RPI_WATCHDOG_CTRL_REG			RP2040_WATCHDOG_CTRL
+#define RPI_WATCHDOG_CTRL_ENABLE		RP2040_WATCHDOG_CTRL_ENABLE
+#define RPI_WATCHDOG_CTRL_TRIGGER		RP2040_WATCHDOG_CTRL_TRIGGER
+#define RPI_WATCHDOG_BOOT_MAGIC_REG		RP2040_WATCHDOG_SCRATCH(4)	/* ROM vector boot magic */
 
 typedef void *(*rpi_rom_table_lookup_fn)(uint16_t *table, uint32_t code);
 typedef void (*rpi_rom_reset_usb_boot_fn)(uint32_t gpio_activity_pin_mask, uint32_t disable_interface_mask);

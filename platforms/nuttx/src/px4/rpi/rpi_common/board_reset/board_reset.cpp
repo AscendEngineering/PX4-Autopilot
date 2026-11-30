@@ -35,11 +35,13 @@
 /**
  * @file board_reset.cpp
  *
- * Reset paths for RP2040/RP2350. The PX4 bootloader reads WATCHDOG
- * SCRATCH0 at start, which survives a SYSRESETREQ soft reset and not a
- * power-on; 0xb007b007 asks it to stay resident. The bootloader zeroes the
- * register as soon as it reads it, so a crash or watchdog reset never lands
- * there. REBOOT_TO_ISP hands the chip to the ROM's USB drive.
+ * Reset paths for RP2040/RP2350. The reset is a watchdog reset of the whole
+ * chip: SYSRESETREQ from core 1 resets only core 1 and core 0 continues.
+ * The PX4 bootloader reads WATCHDOG SCRATCH0 at start, which survives this
+ * reset and not a power-on; 0xb007b007 asks it to stay resident. The
+ * bootloader zeroes the register as soon as it reads it, so a crash or a
+ * later reset never lands there. REBOOT_TO_ISP hands the chip to the ROM's
+ * USB drive.
  */
 
 #include <px4_platform_common/px4_config.h>
@@ -84,7 +86,13 @@ int board_reset(int status)
 	board_on_reset(status);
 #endif
 
-	up_systemreset();
+	/* Reset the whole chip, from either core. No ROM vector boot: clear its magic. */
+	putreg32(0, RPI_WATCHDOG_BOOT_MAGIC_REG);
+	modifyreg32(RPI_WATCHDOG_CTRL_REG, RPI_WATCHDOG_CTRL_ENABLE, 0);
+	putreg32(RPI_PSM_WDSEL_ALL, RPI_PSM_WDSEL_REG);
+	modifyreg32(RPI_WATCHDOG_CTRL_REG, 0, RPI_WATCHDOG_CTRL_TRIGGER);
+
+	up_systemreset();	/* not reached */
 	return 0;
 }
 
