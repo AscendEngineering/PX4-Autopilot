@@ -221,7 +221,7 @@ SECTIONS
 
 	.bss : {
 		_sbss = ABSOLUTE(.);
-		/* The PIO UART DMA rings are aligned to 16 KB, which also aligns this
+		/* The PIO UART DMA rings are aligned to 8 KB, which also aligns this
 		 * section. Put them first: the alignment padding then occurs one time. */
 		*(.bss.g_pio_uart_rings)
 		/* NuttX's RAM vector table (CONFIG_ARCH_RAMVECTORS); VTOR needs the
