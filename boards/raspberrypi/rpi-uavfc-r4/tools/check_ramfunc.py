@@ -2,12 +2,14 @@
 """Post-link check of the rpi-uavfc-r4 image: SRAM placement and the boot and
 XIP-down call graphs. Run by CMake after every link; a violation fails the build.
 
-Usage: check_ramfunc.py ELF MAP [--ld SCRIPT] [--ekf-list LD]
+Usage: check_ramfunc.py ELF MAP [--ld SCRIPT] [--ekf-list LD] [--cold-list LD]
 
 Checks:
   1. the linker boundaries _sramfunc, _eramfunc, _lramfunc exist and are ordered;
   2. every placement rule between them in the linker script matched at least
-     one input section, and none of its matches ended up in flash;
+     one input section, and none of its matches ended up in flash, except the
+     sections of the cold list (constructors and destructors kept in flash);
+     every entry of the cold list exists and is in flash;
   3. every symbol in the generated EKF list sits inside [_sramfunc, _eramfunc);
   4. boot path (flash only): nothing executed before copy_ram_code() returns
      may be in SRAM. Inside __start the boundary is positional: call sites
@@ -263,7 +265,27 @@ def rule_matches(rule: str, sec) -> bool:
     return True
 
 
-def placement_violations(rules: list, sections: list, lo: int, hi: int) -> list:
+def parse_cold_list(ld_text: str) -> set:
+    """Section names of the cold list: one `*(.text.NAME)` for each line."""
+    return set(re.findall(r"^\s*\*\((\.text\.\S+)\)", ld_text, re.M))
+
+
+def cold_list_violations(cold: set, sections: list) -> list:
+    out = []
+    live = {}
+    for s in sections:
+        if s.addr != 0 and s.name in cold:
+            live.setdefault(s.name, []).append(s)
+    for name in sorted(cold):
+        if name not in live:
+            out.append(f"cold list entry matched nothing: {name}")
+        for s in live.get(name, []):
+            if classify(s.addr) != "flash":
+                out.append(f"cold list entry is not in flash: {name} at 0x{s.addr:08x}")
+    return out
+
+
+def placement_violations(rules: list, sections: list, lo: int, hi: int, cold=frozenset()) -> list:
     out = []
     live = [s for s in sections if s.addr != 0]     # address 0: garbage-collected, listed as discarded
     for rule in rules:
@@ -272,6 +294,8 @@ def placement_violations(rules: list, sections: list, lo: int, hi: int) -> list:
             out.append(f"rule matched nothing: {rule}")
             continue
         for s in matched:
+            if s.name in cold:
+                continue    # the cold list is first in the linker script and keeps this section in flash
             if not lo <= s.addr < hi:
                 out.append(f"rule matched text still in flash: {rule} -> {s.name} at 0x{s.addr:08x}")
     return out
@@ -296,7 +320,7 @@ def ekf_list_violations(ld_text: str, symtab, lo: int, hi: int) -> list:
 # ---------------------------------------------------------------- top level
 
 def check(elf_path: str, map_path: str, ld_rules: list, ekf_list_text: str = "",
-          required_symbols=BOUNDARIES) -> list:
+          required_symbols=BOUNDARIES, cold_list_text: str = "") -> list:
     violations = []
     nm = subprocess.run(["arm-none-eabi-nm", "-S", "--defined-only", elf_path],
                         check=True, capture_output=True, text=True).stdout
@@ -315,7 +339,9 @@ def check(elf_path: str, map_path: str, ld_rules: list, ekf_list_text: str = "",
 
     with open(map_path) as f:
         sections = map_input_sections(f.read())
-    violations += placement_violations(ld_rules, sections, lo, hi)
+    cold = parse_cold_list(cold_list_text)
+    violations += placement_violations(ld_rules, sections, lo, hi, cold)
+    violations += cold_list_violations(cold, sections)
     if ekf_list_text:
         violations += ekf_list_violations(ekf_list_text, symtab, lo, hi)
 
@@ -379,10 +405,12 @@ def main(argv=None) -> int:
     ap.add_argument("map")
     ap.add_argument("--ld", help="board linker script to read placement rules from")
     ap.add_argument("--ekf-list", help="generated EKF list to verify by address")
+    ap.add_argument("--cold-list", help="list of sections that stay in flash, read before the .ramfunc rules")
     args = ap.parse_args(argv)
     rules = parse_rules(open(args.ld).read()) if args.ld else []
     ekf = open(args.ekf_list).read() if args.ekf_list else ""
-    v = check(args.elf, args.map, rules, ekf)
+    cold = open(args.cold_list).read() if args.cold_list else ""
+    v = check(args.elf, args.map, rules, ekf, cold_list_text=cold)
     if v:
         print(f"check_ramfunc: {len(v)} violation(s):", file=sys.stderr)
         for line in v:
