@@ -82,9 +82,6 @@
 
 #define GPIO_UART1_TX		36	/* GPS_UART1_TX */
 #define GPIO_UART1_RX		37	/* GPS_UART1_RX */
-//TODO: Use PIOUART0 for Radio RX
-// #define GPIO_UART1_TX           42     /* Radio Receiver TX */
-// #define GPIO_UART1_RX           43     /* Radio Receiver RX */
 
 /* I2C0 (internal): barometer DPS368, address 0x76. I2C1 (external connector). */
 #define GPIO_I2C0_SDA		24
@@ -106,6 +103,5 @@
 /* ADC (RP2350B: ADC0..7 on GPIO40..47) */
 #define GPIO_ADC_VBAT		46	/* VBAT_SENSE, 22.1k / 2.2k divider: BAT1_V_DIV 11.045 */
 #define GPIO_ADC_CURRENT	47	/* CURRENT_SENSE from the ESC connector */
-
 
 #endif  /* __ARCH_BOARD_BOARD_H */
