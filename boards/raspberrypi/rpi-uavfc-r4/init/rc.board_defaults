@@ -17,3 +17,6 @@ param set-default CBRK_SUPPLY_CHK 894281
 param set-default CBRK_USB_CHK 0
 param set-default SYS_HAS_MAG 0
 param set-default IMU_GYRO_RATEMAX 400
+
+# Logger write buffer in kB. The 8 kB default drops data at 40 kB/s on the SPI SD card.
+set LOGGER_BUF 32
