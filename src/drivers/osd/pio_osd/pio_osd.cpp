@@ -225,7 +225,7 @@ void PioOsd::add_flight_time(float flight_time, uint8_t pos_x, uint8_t pos_y)
 void PioOsd::add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]) {
 	matrix::Eulerf euler_attitude = matrix::Quatf(q);
 	// Invert roll to fix direction
-	double roll_rad = -(double)euler_attitude.phi();
+	double roll_rad = (double)euler_attitude.phi();
 	double pitch_rad = (double)euler_attitude.theta();
 
 	static constexpr float ah_max_pitch = 0.785398f; // 45 degrees
@@ -246,7 +246,7 @@ void PioOsd::add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]) {
 
 	if (fabsf(ky) < fabsf(kx)) {
 		for (int dx = -4; dx <= 4; dx++) {
-			float fy = (ratio * dx) * (ky / kx) + (float)pitch_rad * (float)ah_pitch_rad_to_char + 0.5f;
+			float fy = -(ratio * dx) * (ky / kx) + (float)pitch_rad * (float)ah_pitch_rad_to_char + 0.5f;
 			int dy = floorf(fy);
 			char c = (fy - dy) * 8;
 			c = 0x80 + ((8 - 1) - (int)c);
@@ -256,7 +256,7 @@ void PioOsd::add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]) {
 		}
 	} else {
 		for (int dy = -4; dy <= 4; dy++) {
-			float fx = ((dy / ratio) - (float)pitch_rad * (float)ah_pitch_rad_to_char) * (kx / ky) + 0.5f;
+			float fx = ((dy / ratio) - (float)pitch_rad * (float)ah_pitch_rad_to_char) * -(kx / ky) + 0.5f;
 			int dx = floorf(fx);
 			char c = (fx - dx) * 8;
 			c = 0x80 + (int)c;
