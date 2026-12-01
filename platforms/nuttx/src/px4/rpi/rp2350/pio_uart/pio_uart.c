@@ -88,8 +88,8 @@
 #define PIO_UART_POLL_US		1000u
 #define PIO_UART_POLL_MAX_BYTES		256u		/* bytes that one poll gives to the serial layer */
 
-/* DMA receive ring: 178 ms of input at 921600 baud. The DMA wraps the write address, thus the alignment. */
-#define PIO_UART_RING_SIZE_LOG2		14u
+/* DMA receive ring: 89 ms of input at 921600 baud. The DMA wraps the write address, thus the alignment. */
+#define PIO_UART_RING_SIZE_LOG2		13u
 #define PIO_UART_RING_SIZE		(1u << PIO_UART_RING_SIZE_LOG2)
 
 /* DMA TRANS_COUNT bits 31:28. TRIGGER_SELF: when the count is 0 the channel starts again without the CPU. */

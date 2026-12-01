@@ -619,6 +619,11 @@ if(EXISTS ${PX4_BOARD_DIR}/tools/check_ramfunc.py AND NOT ("${PX4_BOARD_LABEL}" 
 		list(APPEND check_ramfunc_deps ${PX4_BOARD_DIR}/nuttx-config/scripts/ramfunc_ekf.ld)
 		set_property(TARGET px4 APPEND PROPERTY LINK_DEPENDS ${PX4_BOARD_DIR}/nuttx-config/scripts/ramfunc_ekf.ld)
 	endif()
+	if(EXISTS ${PX4_BOARD_DIR}/nuttx-config/scripts/flash_cold.ld)
+		list(APPEND check_ramfunc_args --cold-list ${PX4_BOARD_DIR}/nuttx-config/scripts/flash_cold.ld)
+		list(APPEND check_ramfunc_deps ${PX4_BOARD_DIR}/nuttx-config/scripts/flash_cold.ld)
+		set_property(TARGET px4 APPEND PROPERTY LINK_DEPENDS ${PX4_BOARD_DIR}/nuttx-config/scripts/flash_cold.ld)
+	endif()
 	add_custom_command(OUTPUT ${PX4_BINARY_DIR}/check_ramfunc.stamp
 		COMMAND ${PYTHON_EXECUTABLE} ${PX4_BOARD_DIR}/tools/check_ramfunc.py ${check_ramfunc_args}
 		COMMAND ${CMAKE_COMMAND} -E touch ${PX4_BINARY_DIR}/check_ramfunc.stamp

@@ -71,6 +71,12 @@ SECTIONS
 	 * before that copy (__start, rp23xx_clockconfig, the board early init
 	 * and its copy loop) must stay in flash; tools/check_ramfunc.py proves
 	 * it after every link. */
+	/* Constructors and destructors from the libraries of the .ramfunc rules.
+	 * This section is first, so they stay in flash. */
+	.text_cold : {
+		INCLUDE flash_cold.ld
+	} > flash
+
 	.ramfunc : {
 		. = ALIGN(4);
 		_sramfunc = ABSOLUTE(.);
@@ -221,7 +227,7 @@ SECTIONS
 
 	.bss : {
 		_sbss = ABSOLUTE(.);
-		/* The PIO UART DMA rings are aligned to 16 KB, which also aligns this
+		/* The PIO UART DMA rings are aligned to 8 KB, which also aligns this
 		 * section. Put them first: the alignment padding then occurs one time. */
 		*(.bss.g_pio_uart_rings)
 		/* NuttX's RAM vector table (CONFIG_ARCH_RAMVECTORS); VTOR needs the
