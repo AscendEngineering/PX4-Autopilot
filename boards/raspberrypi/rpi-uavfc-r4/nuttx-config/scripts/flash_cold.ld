@@ -1,7 +1,5 @@
-/* Constructors and destructors of objects that are made one time at start. The .ramfunc rules take their
- * libraries whole; script.ld reads this list first, so these sections stay in flash. 142 sections, 13114 B.
- * The constructors of value types (matrix, math, uORB subscriptions) are not in the list: they can run in
- * each cycle. tools/check_ramfunc.py proves that each entry exists and is in flash. */
+/* Constructors and destructors that stay in flash: 142 sections, 13114 B. Value types (matrix, math, uORB
+ * subscriptions) are not in the list. tools/check_ramfunc.py checks each entry. */
 *(.text._ZN26MulticopterPositionControlC2Eb)  /* MulticopterPositionControl::MulticopterPositionControl(bool)  1644 B */
 *(.text._ZN15MavlinkReceiverC2ER7Mavlink)  /* MavlinkReceiver::MavlinkReceiver(Mavlink&)  1388 B */
 *(.text._ZN22MulticopterRateControlC2Eb)  /* MulticopterRateControl::MulticopterRateControl(bool)  956 B */

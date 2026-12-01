@@ -71,10 +71,8 @@ SECTIONS
 	 * before that copy (__start, rp23xx_clockconfig, the board early init
 	 * and its copy loop) must stay in flash; tools/check_ramfunc.py proves
 	 * it after every link. */
-	/* Constructors and destructors that the .ramfunc rules below would take
-	 * with their libraries. They operate one time at start, so they stay in
-	 * flash. This section is first for the same reason: the first rule that
-	 * matches an input section gets it. */
+	/* Constructors and destructors from the libraries of the .ramfunc rules.
+	 * This section is first, so they stay in flash. */
 	.text_cold : {
 		INCLUDE flash_cold.ld
 	} > flash

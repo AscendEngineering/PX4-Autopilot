@@ -120,8 +120,7 @@ static inline bool board_usb_connected(void)
 // #define BOARD_USE_EXTERNAL_FLASH
 /* The parameter file is in flash and a write stalls both cores: autosave waits for disarm */
 #define BOARD_PARAM_FILE_ON_FLASH
-/* A parameter save erases one 4 kB flash sector: no code runs on the two cores for 36 ms and the IMU data
- * is as much as 50 ms late. The default 40 ms limit of the IMU voter would report a sensor timeout. */
+/* A parameter save stops the two cores for 36 ms: the default 40 ms limit of the IMU voter is too short */
 #define BOARD_IMU_VOTER_TIMEOUT_US	100000
 #define BOARD_PARAMS_FLASH_ADDRESS	0x103f0000u
 #define BOARD_PARAMS_FLASH_SIZE		(64 * 1024)

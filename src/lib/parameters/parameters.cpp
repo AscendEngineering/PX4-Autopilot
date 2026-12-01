@@ -1119,15 +1119,11 @@ param_export(const char *filename, param_filter_func filter)
 
 static int param_export_encode(int fd, param_filter_func filter, bson_encoder_s &encoder);
 
-// The block layer of an MTD parameter file keeps a last part-filled sector back and writes it at close().
-// A document that ends on this boundary leaves nothing for close() to write.
+// The block layer of an MTD file writes a last part-filled sector at close(): fill the document to this size.
 static constexpr int PARAM_EXPORT_PAD_BYTES = 256;
 
-// Encode the document in RAM and write the file one time.
-//
-// Each write() to a parameter file on NOR flash erases and programs the sector it is in, with interrupts off.
-// The file buffer path gives one write() for each 256 bytes of the document, then one more for the length in
-// the header: 5 to 6 erase cycles of the same sector for 1.2 kB of parameters, 36 ms each on the RP2350.
+// Encode the document in RAM and write the file one time: each write() to a file on NOR flash erases and
+// programs a sector with the interrupts off.
 static int param_export_single_write(int fd, param_filter_func filter)
 {
 	bson_encoder_s encoder{};
