@@ -50,6 +50,7 @@
 #include <uORB/topics/battery_status.h>
 #include <uORB/topics/vehicle_local_position.h>
 #include <uORB/topics/vehicle_status.h>
+#include <uORB/topics/vehicle_attitude.h>
 
 #include "char_grid.h"
 #include "osd_canvas.h"
@@ -94,6 +95,7 @@ private:
 	void add_flight_time(float flight_time, uint8_t pos_x, uint8_t pos_y);
 	void add_string_centered(const char *str, uint8_t pos_y, int max_length);
 	void clear_line(uint8_t pos_x, uint8_t pos_y, int length);
+	void add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]);
 	static const char *get_flight_mode(uint8_t nav_state);
 
 	/*
@@ -113,12 +115,15 @@ private:
 	uORB::Subscription _battery_sub{ORB_ID(battery_status)};
 	uORB::Subscription _local_position_sub{ORB_ID(vehicle_local_position)};
 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
+	uORB::Subscription _vehicle_attitude_sub{ORB_ID(vehicle_attitude)};
 
 	float _battery_voltage_v{0.f};
 	float _battery_discharge_mah{0.f};
 	float _battery_remaining{-1.f};
 	bool _battery_valid{false};
-
+	float _attitude_q[4] = {1.0, 0.0, 0.0, 0.0};
+	const int _q_len{4};
+	bool _vehicle_attitude_valid{false};
 	float _local_position_z{0.f};
 	bool _local_position_valid{false};
 

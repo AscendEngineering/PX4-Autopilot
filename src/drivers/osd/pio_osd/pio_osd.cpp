@@ -50,6 +50,8 @@
 #include "osd_fields.h"
 #include "osd_font.h"
 #include "symbols.h"
+#include <lib/mathlib/mathlib.h>
+#include <matrix/math.hpp>
 
 using namespace time_literals;
 
@@ -128,6 +130,14 @@ void PioOsd::update_topics()
 		_arming_state = vehicle_status.arming_state;
 		_nav_state = vehicle_status.nav_state;
 	}
+
+	if (_vehicle_attitude_sub.updated()) {
+		vehicle_attitude_s vehicle_attitude{};
+		_vehicle_attitude_sub.copy(&vehicle_attitude);
+		memcpy(_attitude_q, vehicle_attitude.q, sizeof(float) * _q_len);
+		_vehicle_attitude_valid = true;
+	}
+
 }
 
 void PioOsd::clear_line(uint8_t pos_x, uint8_t pos_y, int length)
@@ -212,6 +222,50 @@ void PioOsd::add_flight_time(float flight_time, uint8_t pos_x, uint8_t pos_y)
 	_grid.write(pos_x, pos_y, buf);
 }
 
+void PioOsd::add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]) {
+	matrix::Eulerf euler_attitude = matrix::Quatf(q);
+	// Invert roll to fix direction
+	double roll_rad = -(double)euler_attitude.phi();
+	double pitch_rad = (double)euler_attitude.theta();
+
+	static constexpr float ah_max_pitch = 0.785398f; // 45 degrees
+	static constexpr float ah_pitch_rad_to_char = 1.0f / (ah_max_pitch / 4.0f);
+	static constexpr float ratio = 1.0f;
+
+	pitch_rad  = (pitch_rad <  (double)-ah_max_pitch) ? (double)-ah_max_pitch : pitch_rad;
+	pitch_rad  = (pitch_rad >  (double)ah_max_pitch) ? (double)ah_max_pitch : pitch_rad;
+	float ky = sinf(roll_rad);
+	float kx = cosf(roll_rad);
+
+	// Clear a larger area (15x15) to prevent ghosting during extreme attitudes
+	for (int dy = -7; dy <= 7; dy++) {
+		for (int dx = -7; dx <= 7; dx++) {
+			_grid.write(pos_x + dx, pos_y + dy, (uint8_t)' ');
+		}
+	}
+
+	if (fabsf(ky) < fabsf(kx)) {
+		for (int dx = -4; dx <= 4; dx++) {
+			float fy = (ratio * dx) * (ky / kx) + (float)pitch_rad * (float)ah_pitch_rad_to_char + 0.5f;
+			int dy = floorf(fy);
+			char c = (fy - dy) * 8;
+			c = 0x80 + ((8 - 1) - (int)c);
+			if (dy >= -4 && dy <= 4) {
+				_grid.write(pos_x + dx, pos_y - dy, (uint8_t)c);
+			}
+		}
+	} else {
+		for (int dy = -4; dy <= 4; dy++) {
+			float fx = ((dy / ratio) - (float)pitch_rad * (float)ah_pitch_rad_to_char) * (kx / ky) + 0.5f;
+			int dx = floorf(fx);
+			char c = (fx - dx) * 8;
+			c = 0x80 + (int)c;
+			if (dx >= -4 && dx <= 4) {
+				_grid.write(pos_x + dx, pos_y - dy, (uint8_t)c);
+			}
+		}
+	}
+}
 const char *PioOsd::get_flight_mode(uint8_t nav_state)
 {
 	switch (nav_state) {
@@ -257,7 +311,7 @@ void PioOsd::update_fields()
 {
 	static constexpr int FIELD_WIDTH = 10;
 	static constexpr int FLIGHT_MODE_WIDTH = 14;
-
+	static constexpr int ATTITUDE_INDICATOR_WIDTH = 18;
 	const pio_osd::FieldRows rows = pio_osd::field_rows(_grid.rows());
 
 	if (_battery_valid) {
@@ -270,9 +324,17 @@ void PioOsd::update_fields()
 
 	if (_local_position_valid) {
 		add_altitude(1, 3);
-
 	} else {
 		clear_line(1, 3, FIELD_WIDTH);
+	}
+
+	if (_vehicle_attitude_valid) {
+		// Center AH: (30-9)/2 = 10.5 -> 11 for better visual centering
+		uint8_t center_x = 15; 
+		uint8_t center_y = (_grid.rows() - 5) / 2;
+		add_pitch_roll(center_x, center_y, _attitude_q);
+	} else {
+		clear_line(6, 15, ATTITUDE_INDICATOR_WIDTH);
 	}
 
 	const char *flight_mode = "";
