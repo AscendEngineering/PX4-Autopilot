@@ -39,6 +39,7 @@
 
 #include "voted_sensors_update.h"
 
+#include <px4_platform_common/px4_config.h>
 #include <lib/sensor_calibration/Utilities.hpp>
 #include <lib/geo/geo.h>
 #include <lib/systemlib/mavlink_log.h>
@@ -61,6 +62,15 @@ VotedSensorsUpdate::VotedSensorsUpdate(bool hil_enabled,
 		_gyro.voter.set_timeout(500000);
 		_accel.voter.set_timeout(500000);
 	}
+
+#if defined(BOARD_IMU_VOTER_TIMEOUT_US)
+
+	if (!_hil_enabled) { // the board cannot give IMU data during a stall that is longer than the default
+		_gyro.voter.set_timeout(BOARD_IMU_VOTER_TIMEOUT_US);
+		_accel.voter.set_timeout(BOARD_IMU_VOTER_TIMEOUT_US);
+	}
+
+#endif
 
 	initializeSensors();
 

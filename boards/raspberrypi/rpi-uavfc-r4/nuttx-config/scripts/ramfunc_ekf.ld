@@ -93,8 +93,6 @@
 *(.text._ZN26MulticopterPositionControl17parameters_updateEb)
 *(.text._ZN15MavlinkReceiver3runEv)
 *(.text._ZN7Mavlink9task_mainEiPPc)
-*(.text._ZN15MavlinkReceiverC2ER7Mavlink)
-*(.text._ZN26MulticopterPositionControlC2Eb)
 *(.text._ZThn24_N7Sensors3RunEv)
 *(.text._ZN6CrsfRc3RunEv)
 *(.text._ZN3px46logger6Logger3runEv)

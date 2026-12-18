@@ -1117,23 +1117,77 @@ param_export(const char *filename, param_filter_func filter)
 	return result;
 }
 
+static int param_export_encode(int fd, param_filter_func filter, bson_encoder_s &encoder);
+
+// The block layer of an MTD file writes a last part-filled sector at close(): fill the document to this size.
+static constexpr int PARAM_EXPORT_PAD_BYTES = 256;
+
+// Encode the document in RAM and write the file one time: each write() to a file on NOR flash erases and
+// programs a sector with the interrupts off.
+static int param_export_single_write(int fd, param_filter_func filter)
+{
+	bson_encoder_s encoder{};
+	encoder.fd = -1;
+
+	const int res = param_export_encode(-1, filter, encoder);
+	void *data = bson_encoder_buf_data(&encoder);
+	int size = (res == 0) ? bson_encoder_buf_size(&encoder) : -1;
+
+	if ((data != nullptr) && (size > 0) && (size % PARAM_EXPORT_PAD_BYTES != 0)) {
+		// The reader takes the length from the BSON header: it does not read the fill.
+		const int padded = size + PARAM_EXPORT_PAD_BYTES - (size % PARAM_EXPORT_PAD_BYTES);
+		void *bigger = realloc(data, padded);
+
+		if (bigger != nullptr) {
+			data = bigger;
+			memset((uint8_t *)data + size, 0, padded - size);
+			size = padded;
+		}
+	}
+
+	const bool ok = (data != nullptr) && (size > 0) && (lseek(fd, 0, SEEK_SET) == 0)
+			&& (::write(fd, data, size) == size);
+	free(data);
+
+	return ok ? 0 : -1;
+}
+
 // internal parameter export, caller is responsible for locking
 static int param_export_internal(int fd, param_filter_func filter)
+{
+	if (param_export_single_write(fd, filter) == 0) {
+		return 0;
+	}
+
+	// No memory for the whole document, or the write failed: encode through the small file buffer.
+	PX4_WARN("parameter export in one write failed, using the file buffer");
+	bson_encoder_s encoder{};
+	return param_export_encode(fd, filter, encoder);
+}
+
+// fd < 0: encode into a heap buffer that the caller frees (bson_encoder_buf_data)
+static int param_export_encode(int fd, param_filter_func filter, bson_encoder_s &encoder)
 {
 	PX4_DEBUG("param_export_internal");
 	const auto changed_params = user_config.containedAsBitset();
 
 	int result = -1;
-	bson_encoder_s encoder{};
 	uint8_t bson_buffer[256];
 
-	if (lseek(fd, 0, SEEK_SET) != 0) {
-		PX4_ERR("export seek failed %d", errno);
-		return -1;
-	}
+	if (fd < 0) {
+		if (bson_encoder_init_buf(&encoder, nullptr, 0) != 0) {
+			goto out;
+		}
 
-	if (bson_encoder_init_buf_file(&encoder, fd, &bson_buffer, sizeof(bson_buffer)) != 0) {
-		goto out;
+	} else {
+		if (lseek(fd, 0, SEEK_SET) != 0) {
+			PX4_ERR("export seek failed %d", errno);
+			return -1;
+		}
+
+		if (bson_encoder_init_buf_file(&encoder, fd, &bson_buffer, sizeof(bson_buffer)) != 0) {
+			goto out;
+		}
 	}
 
 	for (param_t param = 0; handle_in_range(param); param++) {
