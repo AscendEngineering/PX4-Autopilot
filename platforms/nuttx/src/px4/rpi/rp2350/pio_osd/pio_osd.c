@@ -89,8 +89,8 @@
 
 #include "osd_tx.pio.h"
 
-/* The board gives the PIO block. DShot has PIO0 on the boards with this driver. The OSD program fills
- * the instruction memory of a block, thus the OSD cannot share its block with a different driver. */
+/* The board gives the PIO block. DShot has PIO0 on the boards with this driver. The OSD program is 27 of
+ * the 32 instructions of a block: a different driver can have the other 5 and a second state machine. */
 #if BOARD_PIO_OSD_PIO == 1
 #  define OSD_PIO                   1u
 #  define OSD_PIO_IRQ               RP23XX_PIO1_IRQ_0
@@ -116,17 +116,24 @@ _Static_assert(BOARD_SYS_FREQ % OSD_PIO_HZ == 0, "the OSD needs an integer PIO d
 #define OSD_FIELD_WORDS_MAX         (PIO_OSD_LINE_WORDS * PIO_OSD_LINES_PAL)
 
 /*
- * Instruction indexes in the program, without the load offset.
- * 19: "set y, hshiftA [hshiftC]", the only instruction that is different for PAL and NTSC.
- * 18: the label wait_next_hsync, the first instruction of the visible lines.
+ * Instruction indexes in the program, without the load offset, from the generated header.
+ * hshift: "set y, hshiftA [hshiftC]", the only instruction that is different for PAL and NTSC.
+ * start: the entry point and the top of a field. The lines of pixels are before it and from wait_next_hsync.
  */
-#define OSD_TX_HSHIFT_INDEX         19u
-#define OSD_TX_WAIT_NEXT_HSYNC      18u
+#define OSD_TX_START                osd_tx_pal_offset_start
+#define OSD_TX_HSHIFT_INDEX         osd_tx_pal_offset_hshift
+#define OSD_TX_WAIT_NEXT_HSYNC      osd_tx_pal_offset_wait_next_hsync
 
 #define OSD_ARRAY_SIZE(a)           (sizeof(a) / sizeof((a)[0]))
 
 _Static_assert(OSD_ARRAY_SIZE(osd_tx_pal_program_instructions) == OSD_ARRAY_SIZE(osd_tx_ntsc_program_instructions),
 	       "the PAL and NTSC programs must have the same length");
+/* The driver uses the PAL indexes for the two programs */
+_Static_assert(osd_tx_pal_offset_start == osd_tx_ntsc_offset_start, "PAL and NTSC: different start");
+_Static_assert(osd_tx_pal_offset_hshift == osd_tx_ntsc_offset_hshift, "PAL and NTSC: different hshift");
+_Static_assert(osd_tx_pal_offset_wait_next_hsync == osd_tx_ntsc_offset_wait_next_hsync, "PAL and NTSC: different line start");
+_Static_assert(osd_tx_pal_wrap_target == osd_tx_ntsc_wrap_target, "PAL and NTSC: different wrap target");
+_Static_assert(osd_tx_pal_wrap == osd_tx_ntsc_wrap, "PAL and NTSC: different wrap");
 
 /* The NuttX header has only the offsets of these registers */
 #define OSD_PIO_IRQ0_INTE           (RP23XX_PIO_BASE(OSD_PIO) + RP23XX_PIO_IRQ0_INTE_OFFSET)
@@ -225,7 +232,7 @@ static void sm_prepare(bool pal)
 	 * empties the FIFO, restarts the state machine and its clock divider, and
 	 * sets the program counter to the top of a field.
 	 */
-	rp23xx_pio_sm_init(OSD_PIO, _sm, _program_offset, &config);
+	rp23xx_pio_sm_init(OSD_PIO, _sm, _program_offset + OSD_TX_START, &config);
 	modifyreg32(RP23XX_PIO_SM_SHIFTCTRL(OSD_PIO, _sm), 0, OSD_SHIFTCTRL_IN_COUNT_1);
 
 	/* 5. The two outputs low: the camera signal goes through */
@@ -283,7 +290,7 @@ static int field_interrupt(int irq, void *context, void *arg)
 		 */
 		const uint32_t pc = getreg32(RP23XX_PIO_SM_ADDR(OSD_PIO, _sm)) - _program_offset;
 
-		if (pc >= OSD_TX_WAIT_NEXT_HSYNC) {
+		if (pc >= OSD_TX_WAIT_NEXT_HSYNC || pc < OSD_TX_START) {
 			_late_arm_warnings++;
 		}
 

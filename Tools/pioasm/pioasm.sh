@@ -106,7 +106,8 @@ notice_osd() {
  * Tools/pioasm/pioasm.sh to the defines and the instruction arrays. Do not
  * edit. Regenerate with "Tools/pioasm/pioasm.sh osd".
  *
- * From Betaflight, src/platform/PICO/osd/osd_tx.pio.
+ * From Betaflight, src/platform/PICO/osd/osd_tx.pio, with the changes that
+ * the header of osd_tx.pio lists.
  *
  * Copyright (c) Betaflight contributors.
  * Written by Matthew Selby.

@@ -5,7 +5,8 @@
  * Tools/pioasm/pioasm.sh to the defines and the instruction arrays. Do not
  * edit. Regenerate with "Tools/pioasm/pioasm.sh osd".
  *
- * From Betaflight, src/platform/PICO/osd/osd_tx.pio.
+ * From Betaflight, src/platform/PICO/osd/osd_tx.pio, with the changes that
+ * the header of osd_tx.pio lists.
  *
  * Copyright (c) Betaflight contributors.
  * Written by Matthew Selby.
@@ -34,45 +35,44 @@
 // osd_tx_pal //
 // ---------- //
 
-#define osd_tx_pal_wrap_target 0
-#define osd_tx_pal_wrap 30
+#define osd_tx_pal_wrap_target 8
+#define osd_tx_pal_wrap 26
 #define osd_tx_pal_pio_version 1
 
-#define osd_tx_pal_offset_loop_hsync 8u
+#define osd_tx_pal_offset_start 8u
+#define osd_tx_pal_offset_loop_hsync 11u
+#define osd_tx_pal_offset_wait_next_hsync 23u
+#define osd_tx_pal_offset_hshift 24u
 
 static const uint16_t osd_tx_pal_program_instructions[] = {
+	0xe056, //  0: set    y, 22
+	0x8080, //  1: pull   noblock
+	0x6002, //  2: out    pins, 2
+	0x06e5, //  3: jmp    !osre, 5               [6]
+	0x0081, //  4: jmp    y--, 1
+	0x01e2, //  5: jmp    !osre, 2               [1]
+	0xe000, //  6: set    pins, 0
+	0x0057, //  7: jmp    x--, 23
 	//     .wrap_target
-	0xc000, //  0: irq    nowait 0
-	0x20a0, //  1: wait   1 pin, 0
-	0x2020, //  2: wait   0 pin, 0
-	0xec56, //  3: set    y, 22                  [12]
-	0x1f84, //  4: jmp    y--, 4                 [31]
-	0x00c1, //  5: jmp    pin, 1
-	0x20a0, //  6: wait   1 pin, 0
-	0xe030, //  7: set    x, 16
-	0xe04f, //  8: set    y, 15
-	0x2920, //  9: wait   0 pin, 0               [9]
-	0x0e8a, // 10: jmp    y--, 10                [14]
-	0x00c8, // 11: jmp    pin, 8
-	0xe058, // 12: set    y, 24
-	0x1a8d, // 13: jmp    y--, 13                [26]
-	0x00d0, // 14: jmp    pin, 16
-	0x0008, // 15: jmp    8
-	0x0048, // 16: jmp    x--, 8
-	0xa026, // 17: mov    x, isr
-	0x2020, // 18: wait   0 pin, 0
-	0xec5a, // 19: set    y, 26                  [12]
-	0x1d94, // 20: jmp    y--, 20                [29]
-	0x00d7, // 21: jmp    pin, 23
-	0x0000, // 22: jmp    0
-	0xe056, // 23: set    y, 22
-	0x8080, // 24: pull   noblock
-	0x6002, // 25: out    pins, 2
-	0x06fc, // 26: jmp    !osre, 28              [6]
-	0x0098, // 27: jmp    y--, 24
-	0x01f9, // 28: jmp    !osre, 25              [1]
-	0xe000, // 29: set    pins, 0
-	0x0052, // 30: jmp    x--, 18
+	0xc000, //  8: irq    nowait 0
+	0x20a0, //  9: wait   1 pin, 0
+	0xa02b, // 10: mov    x, ~null
+	0xe04f, // 11: set    y, 15
+	0x2920, // 12: wait   0 pin, 0               [9]
+	0x0e8d, // 13: jmp    y--, 13                [14]
+	0x00cb, // 14: jmp    pin, 11
+	0xe058, // 15: set    y, 24
+	0x1a90, // 16: jmp    y--, 16                [26]
+	0x00d5, // 17: jmp    pin, 21
+	0x20a0, // 18: wait   1 pin, 0
+	0xe030, // 19: set    x, 16
+	0x000b, // 20: jmp    11
+	0x004b, // 21: jmp    x--, 11
+	0xa026, // 22: mov    x, isr
+	0x2020, // 23: wait   0 pin, 0
+	0xec5a, // 24: set    y, 26                  [12]
+	0x1d99, // 25: jmp    y--, 25                [29]
+	0x00c0, // 26: jmp    pin, 0
 	//     .wrap
 };
 
@@ -80,43 +80,43 @@ static const uint16_t osd_tx_pal_program_instructions[] = {
 // osd_tx_ntsc //
 // ----------- //
 
-#define osd_tx_ntsc_wrap_target 0
-#define osd_tx_ntsc_wrap 30
+#define osd_tx_ntsc_wrap_target 8
+#define osd_tx_ntsc_wrap 26
 #define osd_tx_ntsc_pio_version 1
 
+#define osd_tx_ntsc_offset_start 8u
+#define osd_tx_ntsc_offset_wait_next_hsync 23u
+#define osd_tx_ntsc_offset_hshift 24u
+
 static const uint16_t osd_tx_ntsc_program_instructions[] = {
+	0xe056, //  0: set    y, 22
+	0x8080, //  1: pull   noblock
+	0x6002, //  2: out    pins, 2
+	0x06e5, //  3: jmp    !osre, 5               [6]
+	0x0081, //  4: jmp    y--, 1
+	0x01e2, //  5: jmp    !osre, 2               [1]
+	0xe000, //  6: set    pins, 0
+	0x0057, //  7: jmp    x--, 23
 	//     .wrap_target
-	0xc000, //  0: irq    nowait 0
-	0x20a0, //  1: wait   1 pin, 0
-	0x2020, //  2: wait   0 pin, 0
-	0xec56, //  3: set    y, 22                  [12]
-	0x1f84, //  4: jmp    y--, 4                 [31]
-	0x00c1, //  5: jmp    pin, 1
-	0x20a0, //  6: wait   1 pin, 0
-	0xe030, //  7: set    x, 16
-	0xe04f, //  8: set    y, 15
-	0x2920, //  9: wait   0 pin, 0               [9]
-	0x0e8a, // 10: jmp    y--, 10                [14]
-	0x00c8, // 11: jmp    pin, 8
-	0xe058, // 12: set    y, 24
-	0x1a8d, // 13: jmp    y--, 13                [26]
-	0x00d0, // 14: jmp    pin, 16
-	0x0008, // 15: jmp    8
-	0x0048, // 16: jmp    x--, 8
-	0xa026, // 17: mov    x, isr
-	0x2020, // 18: wait   0 pin, 0
-	0xe859, // 19: set    y, 25                  [8]
-	0x1d94, // 20: jmp    y--, 20                [29]
-	0x00d7, // 21: jmp    pin, 23
-	0x0000, // 22: jmp    0
-	0xe056, // 23: set    y, 22
-	0x8080, // 24: pull   noblock
-	0x6002, // 25: out    pins, 2
-	0x06fc, // 26: jmp    !osre, 28              [6]
-	0x0098, // 27: jmp    y--, 24
-	0x01f9, // 28: jmp    !osre, 25              [1]
-	0xe000, // 29: set    pins, 0
-	0x0052, // 30: jmp    x--, 18
+	0xc000, //  8: irq    nowait 0
+	0x20a0, //  9: wait   1 pin, 0
+	0xa02b, // 10: mov    x, ~null
+	0xe04f, // 11: set    y, 15
+	0x2920, // 12: wait   0 pin, 0               [9]
+	0x0e8d, // 13: jmp    y--, 13                [14]
+	0x00cb, // 14: jmp    pin, 11
+	0xe058, // 15: set    y, 24
+	0x1a90, // 16: jmp    y--, 16                [26]
+	0x00d5, // 17: jmp    pin, 21
+	0x20a0, // 18: wait   1 pin, 0
+	0xe030, // 19: set    x, 16
+	0x000b, // 20: jmp    11
+	0x004b, // 21: jmp    x--, 11
+	0xa026, // 22: mov    x, isr
+	0x2020, // 23: wait   0 pin, 0
+	0xe859, // 24: set    y, 25                  [8]
+	0x1d99, // 25: jmp    y--, 25                [29]
+	0x00c0, // 26: jmp    pin, 0
 	//     .wrap
 };
 
