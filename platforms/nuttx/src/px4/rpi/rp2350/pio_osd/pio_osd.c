@@ -141,6 +141,11 @@ _Static_assert(osd_tx_pal_wrap == osd_tx_ntsc_wrap, "PAL and NTSC: different wra
 /* Flag 0 of the state machine interrupt flags, in IRQ0_INTE, IRQ0_INTS and IRQ */
 #define OSD_PIO_INT_FLAG0           RP23XX_PIO_INTR_SM0
 #define OSD_PIO_IRQ_FLAG0           1u
+/*
+ * CTRL and IRQ0_INTE are for all the state machines of the block. The driver changes its bits in them
+ * with the atomic set and clear aliases only, never with a read and a write of the register.
+ */
+#define OSD_SM_ENABLE               (1u << _sm)
 /* SHIFTCTRL IN_COUNT (RP2350 only), bits 4:0: the number of pins that the state machine can read */
 #define OSD_SHIFTCTRL_IN_COUNT_1    1u
 
@@ -190,6 +195,23 @@ static void dma_setup_field(void)
 }
 
 /*
+ * The steps of rp23xx_pio_sm_init(). That function writes all of CTRL to change
+ * the enable bit, and a second driver can have a state machine of this block.
+ */
+static void sm_stop_and_configure(const rp23xx_pio_sm_config *config)
+{
+	clrbits_reg32(OSD_SM_ENABLE, RP23XX_PIO_CTRL(OSD_PIO));
+	rp23xx_pio_sm_set_config(OSD_PIO, _sm, config);
+	rp23xx_pio_sm_clear_fifos(OSD_PIO, _sm);
+	putreg32(((1u << RP23XX_PIO_FDEBUG_TXOVER_SHIFT) | (1u << RP23XX_PIO_FDEBUG_RXUNDER_SHIFT)
+		  | (1u << RP23XX_PIO_FDEBUG_TXSTALL_SHIFT) | (1u << RP23XX_PIO_FDEBUG_RXSTALL_SHIFT)) << _sm,
+		 RP23XX_PIO_FDEBUG(OSD_PIO));
+	rp23xx_pio_sm_restart(OSD_PIO, _sm);
+	rp23xx_pio_sm_clkdiv_restart(OSD_PIO, _sm);
+	rp23xx_pio_sm_exec(OSD_PIO, _sm, pio_encode_jmp(_program_offset + OSD_TX_START));
+}
+
+/*
  * Stop the scan-out and put the state machine at the top of a field for the
  * given standard. The state machine stays disabled and its interrupt stays
  * masked. The caller holds the lock.
@@ -204,7 +226,7 @@ static void dma_setup_field(void)
 static void sm_prepare(bool pal)
 {
 	/* 1. No field interrupt */
-	modifyreg32(OSD_PIO_IRQ0_INTE, OSD_PIO_INT_FLAG0, 0);
+	clrbits_reg32(OSD_PIO_INT_FLAG0, OSD_PIO_IRQ0_INTE);
 
 	/* 2. No transfer */
 	rp23xx_dmastop(_dma);
@@ -232,7 +254,7 @@ static void sm_prepare(bool pal)
 	 * empties the FIFO, restarts the state machine and its clock divider, and
 	 * sets the program counter to the top of a field.
 	 */
-	rp23xx_pio_sm_init(OSD_PIO, _sm, _program_offset + OSD_TX_START, &config);
+	sm_stop_and_configure(&config);
 	modifyreg32(RP23XX_PIO_SM_SHIFTCTRL(OSD_PIO, _sm), 0, OSD_SHIFTCTRL_IN_COUNT_1);
 
 	/* 5. The two outputs low: the camera signal goes through */
@@ -254,8 +276,8 @@ static void sm_go(void)
 {
 	_last_field_time = 0;
 	putreg32(OSD_PIO_IRQ_FLAG0, RP23XX_PIO_IRQ(OSD_PIO));
-	modifyreg32(OSD_PIO_IRQ0_INTE, 0, OSD_PIO_INT_FLAG0);
-	rp23xx_pio_sm_set_enabled(OSD_PIO, _sm, true);
+	setbits_reg32(OSD_PIO_INT_FLAG0, OSD_PIO_IRQ0_INTE);
+	setbits_reg32(OSD_SM_ENABLE, RP23XX_PIO_CTRL(OSD_PIO));
 }
 
 /*
@@ -425,10 +447,10 @@ void pio_osd_deinit(void)
 
 	const irqstate_t flags = spin_lock_irqsave(&_lock);
 	_initialised = false;
-	modifyreg32(OSD_PIO_IRQ0_INTE, OSD_PIO_INT_FLAG0, 0);
+	clrbits_reg32(OSD_PIO_INT_FLAG0, OSD_PIO_IRQ0_INTE);
 	rp23xx_dmastop(_dma);
 	_dma_armed = false;
-	rp23xx_pio_sm_set_enabled(OSD_PIO, _sm, false);
+	clrbits_reg32(OSD_SM_ENABLE, RP23XX_PIO_CTRL(OSD_PIO));
 	rp23xx_pio_sm_exec(OSD_PIO, _sm, pio_encode_set(pio_pins, 0));
 	spin_unlock_irqrestore(&_lock, flags);
 
