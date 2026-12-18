@@ -105,9 +105,14 @@ static hrt_abstime _line_free_time;     /* the end of the last frame plus the la
 /* Wait until the last frame is on the wire and the LEDs took it. The state machine is then at "out", line low. */
 static int wait_for_line()
 {
-	const hrt_abstime now = hrt_absolute_time();
+	/* A signal can end the sleep early: read the time again */
+	for (;;) {
+		const hrt_abstime now = hrt_absolute_time();
 
-	if (now < _line_free_time) {
+		if (now >= _line_free_time) {
+			break;
+		}
+
 		px4_usleep(_line_free_time - now);
 	}
 
@@ -165,6 +170,9 @@ int neopixel_init(neopixel::NeoLEDData *led_data, int number_of_packages)
 	clrbits_reg32(WS_SM_ENABLE, RP23XX_PIO_CTRL(WS_PIO));
 	rp23xx_pio_sm_set_config(WS_PIO, _sm, &config);
 	rp23xx_pio_sm_clear_fifos(WS_PIO, _sm);
+	putreg32(((1u << RP23XX_PIO_FDEBUG_TXOVER_SHIFT) | (1u << RP23XX_PIO_FDEBUG_RXUNDER_SHIFT)
+		  | (1u << RP23XX_PIO_FDEBUG_TXSTALL_SHIFT) | (1u << RP23XX_PIO_FDEBUG_RXSTALL_SHIFT)) << _sm,
+		 RP23XX_PIO_FDEBUG(WS_PIO));
 	rp23xx_pio_sm_restart(WS_PIO, _sm);
 	rp23xx_pio_sm_clkdiv_restart(WS_PIO, _sm);
 	rp23xx_pio_sm_exec(WS_PIO, _sm, pio_encode_jmp(_program_offset));
