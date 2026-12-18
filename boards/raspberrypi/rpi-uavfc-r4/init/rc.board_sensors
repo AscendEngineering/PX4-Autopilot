@@ -32,3 +32,6 @@ if param compare OSD_PIO_EN 1
 then
 	pio_osd start
 fi
+
+# WS2812 status LED on J2 (RGB_LED), from the same PIO block as the OSD
+neopixel start

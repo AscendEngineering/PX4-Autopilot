@@ -70,6 +70,13 @@
 #define GPIO_OSD_EN		22
 #define GPIO_OSD_SYNC		23
 
+/* WS2812 data line RGB_LED: U1 GPIO2 through R82 to J2 (pin 1 +5 V, pin 2
+ * ground, pin 3 data). No LED is on the board. The OSD program is 27 of the
+ * 32 instructions of PIO2, thus the 3-instruction LED program shares PIO2. */
+#define BOARD_PIO_WS2812_PIO	2
+#define GPIO_RGB_LED		2
+#define BOARD_HAS_N_S_RGB_LED	1
+
 /* Sounder on GPIO3 through Q1, high = on. No tone_alarm backend on this
  * platform yet; keep it off. */
 #define GPIO_BUZZER_EN		PX4_MAKE_GPIO_OUTPUT_CLEAR(3)
