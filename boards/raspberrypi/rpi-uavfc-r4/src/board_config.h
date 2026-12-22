@@ -52,13 +52,22 @@
 #define GPIO_LED_GREEN		PX4_MAKE_GPIO_OUTPUT_SET(1)
 #define BOARD_OVERLOAD_LED	LED_BLUE
 
-/* Regulator enables (schematic sheet 2). 5 V feeds the GPS connector: on at
- * boot. 9 V feeds the analogue VTX: off until a later phase gives it a
- * parameter, so a bench board never powers a transmitter unasked. */
+/* Regulator enables: 5 V (GPS) is on at boot. 9 V (VTX) is off until the pio_osd driver starts. */
 #define GPIO_VDD_5V_EN		PX4_MAKE_GPIO_OUTPUT_SET(19)
 #define GPIO_VDD_9V_EN		PX4_MAKE_GPIO_OUTPUT_CLEAR(18)
 #define VDD_5V_EN(on_true)	px4_arch_gpiowrite(GPIO_VDD_5V_EN, (on_true))
 #define VDD_9V_EN(on_true)	px4_arch_gpiowrite(GPIO_VDD_9V_EN, (on_true))
+
+/* Analog OSD on PIO2: OSD_W is the pixel level, OSD_EN shows it, OSD_SYNC is the camera sync */
+#define BOARD_PIO_OSD_PIO	2
+#define GPIO_OSD_W		21
+#define GPIO_OSD_EN		22
+#define GPIO_OSD_SYNC		23
+
+/* WS2812 data line RGB_LED on J2. The LED program shares PIO2 with the OSD. */
+#define BOARD_PIO_WS2812_PIO	2
+#define GPIO_RGB_LED		2
+#define BOARD_HAS_N_S_RGB_LED	1
 
 /* Sounder on GPIO3 through Q1, high = on. No tone_alarm backend on this
  * platform yet; keep it off. */
