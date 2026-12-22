@@ -32,11 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file symbols.h
- *
- * Symbol codes of the OSD font (osd_font.cpp) that the driver uses.
- */
+/** @file symbols.h Symbol codes of the OSD font (osd_font.cpp) that the driver uses */
 
 #pragma once
 

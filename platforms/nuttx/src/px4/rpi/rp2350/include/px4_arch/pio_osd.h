@@ -32,13 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file pio_osd.h
- *
- * Scan-out of the analog OSD on the RP2350: a PIO state machine, locked to the
- * sync of the camera, shifts a framebuffer to the OSD_W and OSD_EN pins of the
- * board. See pio_osd.c.
- */
+/** @file pio_osd.h Scan-out of the analog OSD on the RP2350 through a PIO state machine */
 
 #pragma once
 
@@ -61,47 +55,27 @@ struct pio_osd_status_s {
 	bool     pal;
 };
 
-/**
- * Take the PIO block, a state machine and a DMA channel, and start the scan-out as PAL.
- *
- * The call waits when all the DMA channels are in use.
- *
- * @return 0, -EALREADY when the scan-out is initialized, -EBUSY when the PIO block has no memory or no state machine
- */
+/** Start the scan-out as PAL. The call waits when all the DMA channels are in use.
+ *  @return 0, -EALREADY when initialized, -EBUSY when the PIO block is full */
 int pio_osd_init(void);
 
 /** Stop the scan-out, make the two output pins transparent and give back all that pio_osd_init() took. */
 void pio_osd_deinit(void);
 
-/**
- * The framebuffer: PIO_OSD_LINE_WORDS * PIO_OSD_LINES_PAL words. Bit 0 of each
- * pixel pair is OSD_W, bit 1 is OSD_EN; the leftmost pixel of a word is its low pair.
- */
+/** The framebuffer, 2 bits for each pixel: bit 0 is OSD_W, bit 1 is OSD_EN, leftmost pixel in the low pair */
 uint32_t *pio_osd_framebuffer(void);
 
 /** Visible lines of the current video standard. */
 uint16_t pio_osd_lines(void);
 
-/**
- * Change the video standard with a full restart of the state machine.
- * The caller must draw the framebuffer again for the new line count.
- *
- * @return 0, -ENODEV when the scan-out is not initialized
- */
+/** Change the video standard. The caller must draw the framebuffer again.
+ *  @return 0, -ENODEV when the scan-out is not initialized */
 int pio_osd_set_standard(bool pal);
 
-/**
- * @param reset_max_interval start a new measurement of max_field_interval_us
- */
+/** @param reset_max_interval start a new measurement of max_field_interval_us */
 void pio_osd_get_status(struct pio_osd_status_s *status, bool reset_max_interval);
 
-/**
- * Count the falling edges on OSD_SYNC in the given number of samples of the
- * pin. A camera gives one sync pulse for each line: approximately 15.6 pulses
- * in each millisecond. This is a busy loop, for the status output only.
- *
- * @param elapsed_us the time that the samples took
- */
+/** Count the falling edges on OSD_SYNC in the given number of pin samples. A busy loop, for the status only. */
 uint32_t pio_osd_count_sync_pulses(uint32_t samples, uint32_t *elapsed_us);
 
 __END_DECLS

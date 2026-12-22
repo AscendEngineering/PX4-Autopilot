@@ -1,11 +1,6 @@
 /*
- * Font of the RP2350 PIO analog OSD: 256 glyphs of 54 bytes (18 lines of
- * 12 pixels, 2 bits for each pixel) in the MCM layout of the MAX7456.
- *
- * This is the "bfstyle" font of ArduPilot, libraries/AP_OSD/fonts/bfstyle.mcm,
- * with the 10 unused bytes at the end of each glyph removed. ArduPilot took its
- * fonts from the INAV configurator (resources/osd). The symbol codes that the
- * driver uses are in symbols.h.
+ * Font of the RP2350 PIO analog OSD: 256 glyphs of 54 bytes in the MCM layout of the MAX7456.
+ * From the "bfstyle" font of ArduPilot (libraries/AP_OSD/fonts/bfstyle.mcm), which came from the INAV configurator.
  *
  * This program is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the

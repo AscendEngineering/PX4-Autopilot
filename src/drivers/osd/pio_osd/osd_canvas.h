@@ -32,18 +32,8 @@
  ****************************************************************************/
 
 
-/**
- * @file osd_canvas.h
- *
- * Drawing primitives for the framebuffer of the RP2350 PIO analog OSD.
- *
- * The framebuffer is 2 bits per pixel. A line is 23 words of 16 pixels.
- * The PIO program shifts each word right, 2 bits at a time, to the OSD_W pin
- * (bit 0) and the OSD_EN pin (bit 1), so the leftmost pixel of a word is its
- * low pair. The buffer always holds a PAL field; NTSC uses the first lines.
- *
- * This file has no PX4 or NuttX dependency.
- */
+/** @file osd_canvas.h Drawing primitives for the OSD framebuffer: 2 bits for each pixel, 23 words for each line.
+ *  The buffer always holds a PAL field; NTSC uses the first lines. No PX4 or NuttX dependency. */
 
 #pragma once
 

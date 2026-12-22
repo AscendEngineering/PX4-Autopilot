@@ -32,17 +32,8 @@
  ****************************************************************************/
 
 
-/**
- * @file standard_detector.h
- *
- * Finds the video standard of the camera from the field rate.
- *
- * PAL has 50 fields per second and NTSC has 60. The PIO program gives one
- * field event for each field of the two standards, so the count of the events
- * in a known time shows which standard the camera sends.
- *
- * This file has no PX4 or NuttX dependency.
- */
+/** @file standard_detector.h Finds the video standard from the field rate: PAL is 50 fields per second, NTSC is 60.
+ *  This file has no PX4 or NuttX dependency. */
 
 #pragma once
 
@@ -59,15 +50,8 @@ enum class Standard : uint8_t {
 class StandardDetector
 {
 public:
-	/**
-	 * Call approximately one time each second.
-	 *
-	 * @param now_us  monotonic time
-	 * @param fields  running count of the field events
-	 * @param current the standard that the scan-out uses now
-	 * @param wanted  the standard to change to, valid only when the result is true
-	 * @return true when the scan-out must change to `wanted`
-	 */
+	/** Call approximately one time each second with the monotonic time and the running field count.
+	 *  @return true when the scan-out must change from `current` to `wanted` */
 	bool update(uint64_t now_us, uint32_t fields, Standard current, Standard &wanted)
 	{
 		if (!_window_open) {
@@ -88,11 +72,7 @@ public:
 		_window_start_us = now_us;
 		_window_start_fields = fields;
 
-		/*
-		 * A window that is too long (the calls stopped for some time), or with
-		 * less than 40 fields per second (no camera, or a camera that starts),
-		 * shows nothing about the standard.
-		 */
+		/* A window that is too long, or with less than 40 fields per second, shows nothing */
 		if (dt_us > MAX_WINDOW_US || (uint64_t)n * 1000000u < MIN_FIELD_RATE * dt_us) {
 			_mismatches = 0;
 			return false;

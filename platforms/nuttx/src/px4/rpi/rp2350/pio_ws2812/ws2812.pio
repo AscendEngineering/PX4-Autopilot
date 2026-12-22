@@ -31,15 +31,8 @@
 ;
 ;###########################################################################
 
-;
-; WS2812 (NeoPixel) output for RP2350, 3 instructions. Loaded by
-; pio_ws2812.cpp at the offset that the NuttX PIO allocator gives.
+; WS2812 output for RP2350. A bit is 10 PIO clocks: 1.25 us at 8 MHz. With no data the line stays low.
 ; Regenerate ws2812.pio.h with "Tools/pioasm/pioasm.sh ws2812" after editing.
-;
-; A bit is 10 PIO clocks: at 8 MHz that is 1.25 us (800 kHz). A one is high
-; for T1 + T2 and a zero for T1. The state machine uses autopull: with no
-; data it stops at "out" with the line low, which is the reset level.
-;
 
 .pio_version 1
 

@@ -32,23 +32,14 @@
  ****************************************************************************/
 
 
-/**
- * @file char_grid.cpp
- *
- * Character grid on the framebuffer of the RP2350 PIO analog OSD.
- */
+/** @file char_grid.cpp Character grid on the framebuffer of the RP2350 PIO analog OSD */
 
 #include "char_grid.h"
 
 namespace pio_osd
 {
 
-/*
- * The same change as ArduPilot (AP_OSD_pico.cpp, build_font_lut) and Betaflight
- * (mcm2h.py): give each pair its framebuffer value with the two bits in the
- * opposite sequence, then put all the 8 bits in the opposite sequence. That
- * puts the pixels and the bits of each pixel in the correct position in one step.
- */
+/* Swap the two bits of each pair, then reverse the 8 bits (as ArduPilot and Betaflight do) */
 uint8_t mcm_to_fb(uint8_t mcm_byte)
 {
 	static constexpr uint8_t PAIR[4] = {1, 0, 3, 0}; // black, transparent, white, transparent
@@ -85,10 +76,7 @@ bool CharGrid::write(uint8_t x, uint8_t y, uint8_t c)
 
 	const uint8_t *glyph = &_font[c * GLYPH_BYTES];
 
-	/*
-	 * A cell is 3 bytes wide and starts at a byte: no shift is necessary. The
-	 * low byte of a word has the leftmost pixels (the CPU is little-endian).
-	 */
+	/* A cell is 3 bytes wide and starts at a byte. The low byte of a word has the leftmost pixels. */
 	for (unsigned line = 0; line < CELL_LINES; line++) {
 		uint8_t *out = reinterpret_cast<uint8_t *>(&_canvas.fb[(y * CELL_LINES + line) * LINE_WORDS]) + x * CELL_BYTES;
 

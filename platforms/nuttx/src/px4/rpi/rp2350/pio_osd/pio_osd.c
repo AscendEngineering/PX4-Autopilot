@@ -32,35 +32,8 @@
  ****************************************************************************/
 
 
-/**
- * @file pio_osd.c
- *
- * Scan-out of the analog OSD on the RP2350.
- *
- * The board has no OSD chip. It has an analog switch that puts the OSD_W level
- * in the place of the camera signal while OSD_EN is high, and a comparator
- * that gives the sync pulses of the camera (OSD_SYNC). A PIO state machine
- * with the osd_tx program (from Betaflight, see osd_tx.pio) waits for the sync
- * pulses and shifts 2 bits for each pixel to OSD_W and OSD_EN.
- *
- * The picture is a framebuffer for one full field. The program sets the PIO
- * interrupt flag 0 at the top of each field and then lets more than 1 ms go
- * by before it reads the first word. The handler of that interrupt starts one
- * DMA transfer of the full field to the TX FIFO. No other code runs for the
- * scan-out.
- *
- * The program reads the FIFO with "pull noblock" and no autopull. An empty
- * FIFO does not stop it: it shows the X register as pixels. Thus no status
- * flag shows an underrun. The counters of this file show only the two
- * conditions that can cause one: a field that started before the transfer of
- * the field before was complete, and a handler that ran late.
- *
- * The design follows ArduPilot, libraries/AP_OSD/AP_OSD_pico.cpp. The
- * differences are the full-field framebuffer and the program address: the
- * NuttX allocator does not load the program at address 0, thus all the
- * addresses (start, wrap, the instruction that is changed for NTSC) include
- * the load offset.
- */
+/** @file pio_osd.c Scan-out of the analog OSD: a PIO state machine shifts a framebuffer to the pins.
+ *  The field interrupt starts one DMA transfer for each field. The design follows ArduPilot AP_OSD_pico.cpp. */
 
 #include <px4_platform_common/px4_config.h>
 #include <px4_platform_common/log.h>
@@ -115,11 +88,7 @@ _Static_assert(BOARD_SYS_FREQ % OSD_PIO_HZ == 0, "the OSD needs an integer PIO d
 #define OSD_OUT_PIN_COUNT           2u
 #define OSD_FIELD_WORDS_MAX         (PIO_OSD_LINE_WORDS * PIO_OSD_LINES_PAL)
 
-/*
- * Instruction indexes in the program, without the load offset, from the generated header.
- * hshift: "set y, hshiftA [hshiftC]", the only instruction that is different for PAL and NTSC.
- * start: the entry point and the top of a field. The lines of pixels are before it and from wait_next_hsync.
- */
+/* Instruction indexes in the program, without the load offset, from the generated header */
 #define OSD_TX_START                osd_tx_pal_offset_start
 #define OSD_TX_HSHIFT_INDEX         osd_tx_pal_offset_hshift
 #define OSD_TX_WAIT_NEXT_HSYNC      osd_tx_pal_offset_wait_next_hsync
@@ -141,10 +110,7 @@ _Static_assert(osd_tx_pal_wrap == osd_tx_ntsc_wrap, "PAL and NTSC: different wra
 /* Flag 0 of the state machine interrupt flags, in IRQ0_INTE, IRQ0_INTS and IRQ */
 #define OSD_PIO_INT_FLAG0           RP23XX_PIO_INTR_SM0
 #define OSD_PIO_IRQ_FLAG0           1u
-/*
- * CTRL and IRQ0_INTE are for all the state machines of the block. The driver changes its bits in them
- * with the atomic set and clear aliases only, never with a read and a write of the register.
- */
+/* CTRL and IRQ0_INTE are for all the state machines of the block: use the atomic aliases only */
 #define OSD_SM_ENABLE               (1u << _sm)
 /* SHIFTCTRL IN_COUNT (RP2350 only), bits 4:0: the number of pins that the state machine can read */
 #define OSD_SHIFTCTRL_IN_COUNT_1    1u
@@ -194,10 +160,7 @@ static void dma_setup_field(void)
 			  field_words() * sizeof(uint32_t), config);
 }
 
-/*
- * The steps of rp23xx_pio_sm_init(). That function writes all of CTRL to change
- * the enable bit, and a second driver can have a state machine of this block.
- */
+/* The steps of rp23xx_pio_sm_init(), which writes all of CTRL to change the enable bit */
 static void sm_stop_and_configure(const rp23xx_pio_sm_config *config)
 {
 	clrbits_reg32(OSD_SM_ENABLE, RP23XX_PIO_CTRL(OSD_PIO));
@@ -211,18 +174,8 @@ static void sm_stop_and_configure(const rp23xx_pio_sm_config *config)
 	rp23xx_pio_sm_exec(OSD_PIO, _sm, pio_encode_jmp(_program_offset + OSD_TX_START));
 }
 
-/*
- * Stop the scan-out and put the state machine at the top of a field for the
- * given standard. The state machine stays disabled and its interrupt stays
- * masked. The caller holds the lock.
- *
- * The sequence is important:
- * - Nothing must fill the FIFO while the line count goes through it, or pixel
- *   data becomes the line count. Thus the DMA channel stops first.
- * - SM_RESTART clears the ISR register but does not change the program
- *   counter. Thus the program counter is set after it, and the line count
- *   (which the program keeps in ISR) is given after it.
- */
+/* Stop the scan-out and put the state machine at the top of a field. The caller holds the lock.
+ * The DMA stops first. The program counter and the line count are set after SM_RESTART. */
 static void sm_prepare(bool pal)
 {
 	/* 1. No field interrupt */
@@ -235,10 +188,7 @@ static void sm_prepare(bool pal)
 	_pal = pal;
 	_lines = pal ? PIO_OSD_LINES_PAL : PIO_OSD_LINES_NTSC;
 
-	/*
-	 * No autopull: the program pulls and uses !OSRE to find the end of a word.
-	 * Shift right: the low pair of a word is the leftmost pixel. All the FIFO for TX.
-	 */
+	/* No autopull, shift right (the low pair is the leftmost pixel), all the FIFO for TX */
 	rp23xx_pio_sm_config config = rp23xx_pio_get_default_sm_config();
 	rp23xx_sm_config_set_wrap(&config, _program_offset + osd_tx_pal_wrap_target, _program_offset + osd_tx_pal_wrap);
 	rp23xx_sm_config_set_out_pins(&config, GPIO_OSD_W, OSD_OUT_PIN_COUNT);
@@ -249,11 +199,7 @@ static void sm_prepare(bool pal)
 	rp23xx_sm_config_set_fifo_join(&config, RP23XX_PIO_FIFO_JOIN_TX);
 	rp23xx_sm_config_set_clkdiv_int_frac(&config, (uint16_t)(BOARD_SYS_FREQ / OSD_PIO_HZ), 0);
 
-	/*
-	 * 3, 4, 7, 8. This disables the state machine, writes the configuration,
-	 * empties the FIFO, restarts the state machine and its clock divider, and
-	 * sets the program counter to the top of a field.
-	 */
+	/* 3, 4, 7, 8. Stop, configure, empty the FIFO, restart, and go to the top of a field */
 	sm_stop_and_configure(&config);
 	modifyreg32(RP23XX_PIO_SM_SHIFTCTRL(OSD_PIO, _sm), 0, OSD_SHIFTCTRL_IN_COUNT_1);
 
@@ -280,10 +226,7 @@ static void sm_go(void)
 	setbits_reg32(OSD_SM_ENABLE, RP23XX_PIO_CTRL(OSD_PIO));
 }
 
-/*
- * The top of a field. The first instruction of the program sets the flag, also
- * when no camera is connected: one event comes after each start.
- */
+/* The top of a field. The program sets the flag also when no camera is connected. */
 static int field_interrupt(int irq, void *context, void *arg)
 {
 	const irqstate_t flags = spin_lock_irqsave(&_lock);
@@ -304,12 +247,7 @@ static int field_interrupt(int irq, void *context, void *arg)
 		rp23xx_dmastart(_dma, NULL, NULL);
 		_dma_armed = true;
 
-		/*
-		 * The program is in the search for the vertical sync for more than 1 ms
-		 * after the flag. When it is already at the visible lines, this handler
-		 * ran near or after the time limit. That is a warning: the program can
-		 * be there and wait for the sync of the first line.
-		 */
+		/* The program is at the visible lines already: this handler ran late */
 		const uint32_t pc = getreg32(RP23XX_PIO_SM_ADDR(OSD_PIO, _sm)) - _program_offset;
 
 		if (pc >= OSD_TX_WAIT_NEXT_HSYNC || pc < OSD_TX_START) {
@@ -419,12 +357,7 @@ int pio_osd_init(void)
 	px4_arch_configgpio(GPIO_OSD_SYNC | GPIO_FUN(RPI_GPIO_FUNC_SIO));
 	rp23xx_gpio_set_input_hysteresis_enabled(GPIO_OSD_SYNC, true);
 
-	/*
-	 * The handler stays attached after pio_osd_deinit(). An interrupt that is
-	 * pending in the interrupt controller when the source is masked can come
-	 * after a detach, and an interrupt with no handler stops the system. The
-	 * handler does nothing while the source is masked.
-	 */
+	/* The handler stays attached after deinit: a pending interrupt with no handler stops the system */
 	if (!_irq_attached) {
 		irq_attach(OSD_PIO_IRQ, field_interrupt, NULL);
 		up_enable_irq(OSD_PIO_IRQ);

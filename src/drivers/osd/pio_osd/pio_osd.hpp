@@ -32,13 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file pio_osd.hpp
- *
- * Analog OSD on the RP2350 without an OSD chip. A PIO state machine shows a
- * framebuffer on the camera video (px4_arch/pio_osd.h). This module draws the
- * framebuffer.
- */
+/** @file pio_osd.hpp Analog OSD on the RP2350 without an OSD chip. This module draws the framebuffer. */
 
 #pragma once
 
@@ -98,10 +92,7 @@ private:
 	void add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]);
 	static const char *get_flight_mode(uint8_t nav_state);
 
-	/*
-	 * Only Run() reads the geometry, draws, and changes the standard. A command
-	 * writes the content that it wants here and schedules Run().
-	 */
+	/* Only Run() draws and changes the standard. A command writes its request here and schedules Run(). */
 	px4::atomic<uint8_t> _requested_content{static_cast<uint8_t>(Content::Fields)};
 
 	Content _drawn_content{Content::None};

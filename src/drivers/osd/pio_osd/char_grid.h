@@ -32,15 +32,8 @@
  ****************************************************************************/
 
 
-/**
- * @file char_grid.h
- *
- * Character grid on the framebuffer of the RP2350 PIO analog OSD: 30 columns
- * of 12 by 18 pixel cells, as an OSD chip of the MAX7456 type shows them. The
- * font has the MCM layout of those chips.
- *
- * This file has no PX4 or NuttX dependency.
- */
+/** @file char_grid.h Character grid on the OSD framebuffer: 30 columns of 12 by 18 pixel cells, MCM font.
+ *  This file has no PX4 or NuttX dependency. */
 
 #pragma once
 
@@ -51,13 +44,7 @@
 namespace pio_osd
 {
 
-/**
- * Change one byte of an MCM font (4 pixels) to one byte of the framebuffer.
- *
- * MCM has the leftmost pixel in the high pair, with 00 black, 10 white, 01 and
- * 11 transparent. The framebuffer has the leftmost pixel in the low pair, with
- * bit 0 OSD_W and bit 1 OSD_EN of each pair.
- */
+/** Change one byte of an MCM font (4 pixels, leftmost in the high pair) to one byte of the framebuffer */
 uint8_t mcm_to_fb(uint8_t mcm_byte);
 
 class CharGrid
@@ -68,10 +55,8 @@ public:
 	static constexpr uint8_t CELL_BYTES = 3;                         /**< 12 pixels */
 	static constexpr unsigned GLYPH_BYTES = CELL_LINES * CELL_BYTES; /**< 54 */
 
-	/**
-	 * @param canvas the framebuffer and the visible line count; the grid reads the line count at each call
-	 * @param font   256 glyphs of GLYPH_BYTES bytes in the MCM layout
-	 */
+	/** @param canvas the framebuffer and the visible line count
+	 *  @param font   256 glyphs of GLYPH_BYTES bytes in the MCM layout */
 	CharGrid(Canvas &canvas, const uint8_t *font);
 
 	/** Rows of the current video standard: 16 for PAL, 13 for NTSC. */

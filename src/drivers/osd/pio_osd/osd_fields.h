@@ -32,13 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file osd_fields.h
- *
- * Positions of the OSD fields that are different for PAL and NTSC.
- *
- * This file has no PX4 or NuttX dependency.
- */
+/** @file osd_fields.h Positions of the OSD fields that are different for PAL and NTSC. No PX4 or NuttX dependency. */
 
 #pragma once
 
@@ -52,11 +46,7 @@ struct FieldRows {
 	uint8_t flight_time;
 };
 
-/**
- * Rows of the flight mode and the flight time for a grid with the given number
- * of rows. PAL (16 rows) uses the rows of the atxxxx driver, 12 and 14. NTSC
- * has only 13 rows, thus the two fields go to the last two rows.
- */
+/** Rows of the flight mode and the flight time: 12 and 14 on PAL (as atxxxx), the last two rows on NTSC */
 static inline FieldRows field_rows(uint8_t rows)
 {
 	if (rows >= 15) {

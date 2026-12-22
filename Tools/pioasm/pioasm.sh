@@ -32,18 +32,8 @@
 #
 ############################################################################
 
-# Regenerate a PIO header from its .pio source, or check that the header
-# matches a fresh assembly.
-#
-#   pioasm.sh <dshot|uart|osd|ws2812>           write the header
-#   pioasm.sh <dshot|uart|osd|ws2812> --check   exit non-zero when the header is not up to date
-#
-# dshot and uart: <name>.pio and <name>.pio.h in this directory.
-# osd: osd_tx.pio and osd_tx.pio.h in platforms/nuttx/src/px4/rpi/rp2350/pio_osd.
-# ws2812: ws2812.pio and ws2812.pio.h in platforms/nuttx/src/px4/rpi/rp2350/pio_ws2812.
-#
-# Needs pioasm 2.2.0 (pico-sdk 2.2.0, tools/pioasm). Set PIOASM to its path
-# when it is not on PATH.
+# Write a PIO header from its .pio source: pioasm.sh <dshot|uart|osd|ws2812> [--check]
+# --check fails when the header is not up to date. Needs pioasm 2.2.0 (set PIOASM to its path).
 
 set -euo pipefail
 

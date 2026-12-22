@@ -32,11 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file osd_canvas.cpp
- *
- * Drawing primitives for the framebuffer of the RP2350 PIO analog OSD.
- */
+/** @file osd_canvas.cpp Drawing primitives for the framebuffer of the RP2350 PIO analog OSD */
 
 #include "osd_canvas.h"
 

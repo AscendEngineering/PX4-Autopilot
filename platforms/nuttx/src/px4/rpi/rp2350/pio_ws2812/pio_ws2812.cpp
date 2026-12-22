@@ -31,18 +31,8 @@
  *
  ****************************************************************************/
 
-/**
- * @file pio_ws2812.cpp
- *
- * WS2812 (NeoPixel) backend of the neopixel driver for the RP2350.
- *
- * A PIO state machine with the 3-instruction ws2812 program sends the frame.
- * The program and the state machine come from the NuttX allocator, thus a
- * second driver can use the same PIO block (the analog OSD on the
- * rpi-uavfc-r4). A frame is one FIFO word for each LED and at most 8 LEDs:
- * it is in the FIFO before the state machine starts, thus no DMA is
- * necessary and a late writer cannot cut a frame in two.
- */
+/** @file pio_ws2812.cpp WS2812 backend of the neopixel driver for the RP2350, on a PIO state machine.
+ *  A frame is at most 8 LEDs: it is in the FIFO before the state machine starts, thus no DMA is necessary. */
 
 #include <px4_platform_common/px4_config.h>
 #include <px4_platform_common/log.h>

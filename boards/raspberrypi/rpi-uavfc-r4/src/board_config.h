@@ -52,27 +52,19 @@
 #define GPIO_LED_GREEN		PX4_MAKE_GPIO_OUTPUT_SET(1)
 #define BOARD_OVERLOAD_LED	LED_BLUE
 
-/* Regulator enables (schematic sheet 2). 5 V feeds the GPS connector: on at
- * boot. 9 V feeds the analogue VTX: off at boot, so a bench board never
- * powers a transmitter unasked. The start of the pio_osd driver sets it on. */
+/* Regulator enables: 5 V (GPS) is on at boot. 9 V (VTX) is off until the pio_osd driver starts. */
 #define GPIO_VDD_5V_EN		PX4_MAKE_GPIO_OUTPUT_SET(19)
 #define GPIO_VDD_9V_EN		PX4_MAKE_GPIO_OUTPUT_CLEAR(18)
 #define VDD_5V_EN(on_true)	px4_arch_gpiowrite(GPIO_VDD_5V_EN, (on_true))
 #define VDD_9V_EN(on_true)	px4_arch_gpiowrite(GPIO_VDD_9V_EN, (on_true))
 
-/* Analog OSD (schematic sheet 3): U1 pins 21 to 23. OSD_EN high puts the
- * OSD_W level (low black, high white) in the place of the camera signal;
- * OSD_SYNC is the output of the sync comparator on the camera input. A PIO
- * state machine drives them (px4_arch/pio_osd.h). DShot has PIO0
- * (src/timer_config.cpp) and the PIO UARTs have PIO1, thus the OSD has PIO2. */
+/* Analog OSD on PIO2: OSD_W is the pixel level, OSD_EN shows it, OSD_SYNC is the camera sync */
 #define BOARD_PIO_OSD_PIO	2
 #define GPIO_OSD_W		21
 #define GPIO_OSD_EN		22
 #define GPIO_OSD_SYNC		23
 
-/* WS2812 data line RGB_LED: U1 GPIO2 through R82 to J2 (pin 1 +5 V, pin 2
- * ground, pin 3 data). No LED is on the board. The OSD program is 27 of the
- * 32 instructions of PIO2, thus the 3-instruction LED program shares PIO2. */
+/* WS2812 data line RGB_LED on J2. The LED program shares PIO2 with the OSD. */
 #define BOARD_PIO_WS2812_PIO	2
 #define GPIO_RGB_LED		2
 #define BOARD_HAS_N_S_RGB_LED	1

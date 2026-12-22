@@ -32,11 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file pio_osd.cpp
- *
- * Analog OSD on the RP2350 without an OSD chip.
- */
+/** @file pio_osd.cpp Analog OSD on the RP2350 without an OSD chip */
 
 #include "pio_osd.hpp"
 
@@ -302,11 +298,7 @@ const char *PioOsd::get_flight_mode(uint8_t nav_state)
 	}
 }
 
-/*
- * The fields and positions of the atxxxx driver. The rows of the flight mode
- * and the flight time are different on NTSC, which has less rows. The grid
- * ignores a cell that is not in the visible rows.
- */
+/* The fields and positions of the atxxxx driver. The grid ignores a cell that is not in the visible rows. */
 void PioOsd::update_fields()
 {
 	static constexpr int FIELD_WIDTH = 10;
@@ -403,10 +395,7 @@ void PioOsd::Run()
 
 int PioOsd::task_spawn(int argc, char *argv[])
 {
-	/*
-	 * pio_osd_init() waits when all the DMA channels are in use, and the caller
-	 * holds the lock of the module commands. It must not move to a work queue.
-	 */
+	/* pio_osd_init() can wait for a DMA channel: it must not move to a work queue */
 	const int ret = pio_osd_init();
 
 	if (ret != OK) {

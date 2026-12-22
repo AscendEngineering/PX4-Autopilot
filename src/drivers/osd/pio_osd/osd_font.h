@@ -32,11 +32,7 @@
  ****************************************************************************/
 
 
-/**
- * @file osd_font.h
- *
- * Font of the RP2350 PIO analog OSD. See osd_font.cpp.
- */
+/** @file osd_font.h Font of the RP2350 PIO analog OSD. See osd_font.cpp. */
 
 #pragma once
 
