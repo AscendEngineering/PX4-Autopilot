@@ -11,3 +11,24 @@ parameters:
       type: boolean
       default: 0
       reboot_required: true
+    OSD_PIO_SYMBOLS:
+      description:
+        short: Elements that the PIO analog OSD shows
+        long: |-
+          Each bit shows one element of the analog OSD. A change has an effect
+          immediately.
+      type: bitmask
+      bit:
+        0: Battery voltage and used capacity
+        1: Altitude
+        2: Artificial horizon
+        3: Crosshair
+        4: Flight mode
+        5: Flight time
+        6: Distance to home
+        7: GPS satellite count
+        8: Heading (compass tape)
+        9: RSSI
+      min: 0
+      max: 1023
+      default: 63
