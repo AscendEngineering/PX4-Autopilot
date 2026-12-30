@@ -1,10 +1,6 @@
 ;
-; Analogue OSD scan-out for RP2350, loaded at offset 0 by AP_OSD_pico.cpp.
-;
-; From Betaflight, src/platform/PICO/osd/osd_tx.pio, unchanged below this
-; header apart from trailing whitespace. Only osd_tx_pal and osd_tx_ntsc are
-; used. Regenerate osd_tx.pio.h with Tools/scripts/rp2350_pioasm.py after
-; editing.
+; Analogue OSD scan-out for RP2350, from Betaflight src/platform/PICO/osd/osd_tx.pio.
+; Changed: osd_tx_pal and osd_tx_ntsc are 27 instructions, not 31. Regenerate with "Tools/pioasm/pioasm.sh osd".
 ;
 ; Copyright (c) Betaflight contributors.
 ; Written by Matthew Selby.
@@ -68,39 +64,6 @@
 .define hshiftB 29
 .define hshiftC 12
 
-start:
-    irq 0                    ; set IRQ, don't wait (signal for DMA to restart)
-await_vsync:
-    wait 1 PIN, 0            ; wait for high on the sync pin
-detected_vsync:
-    wait 0 PIN, 0            ; transition to low on the sync pin, then delay
-    set  y, 22     [12]
-d1: jmp  y--, d1   [31]
-    jmp PIN, await_vsync     ; too short (high after 750 clocks = 10us), wasn't vsync
-
-    wait 1 PIN, 0            ; wait out until end of that long pulse
-    set x, skipHsyncs        ; ignore up to and including hsync on line 22 (say)
-PUBLIC loop_hsync:
-    set y, 15
-    wait 0 PIN, 0  [9]
-d2: jmp y--, d2    [14]      ; wait 16*15 + 10
-    jmp PIN, loop_hsync      ; too short (high after ~251clocks ~3.35us, looks like a short sync pulse)
-    set y, 24
-d3: jmp y--, d3    [26]      ; wait from low total of 10 + 16*15 + 2 + 25*27 = 927 ~ 12.4us
-    jmp PIN, lh_cont         ; sync high, detected an hsync pulse
-    jmp loop_hsync           ; still amongst the (long) vsync pulses, don't count it, look again for hsync
-lh_cont:
-    jmp x--, loop_hsync      ; loop until skipped (skipHsyncs + 1) lines with hsyncs
-
-    mov x, isr               ; isr prepared with 287 (or number of lines - 1)
-
-wait_next_hsync:
-    wait 0 PIN, 0
-    set y, hshiftA [hshiftC]
-d4: jmp y--, d4 [hshiftB]    ; from after wait until out PINS should be hsync + back porch ~ 10.4us = 780 clocks
-    jmp PIN, next_line
-    jmp start                ; (unusual) sync still low, suppose we are in a vsync pulse
-
 next_line:
     set y, wordCount         ; (num words of pixel data in line) - 1
 
@@ -115,7 +78,36 @@ osrPath:
 
     set PINS, 0
     jmp x--, wait_next_hsync
-; that's a wrap
+    ; after the last line: fall through to start
+
+.wrap_target
+PUBLIC start:
+    irq 0                    ; set IRQ, don't wait (signal for DMA to restart)
+    wait 1 PIN, 0            ; wait for high on the sync pin
+    mov x, !null             ; no line count before a vertical sync pulse
+PUBLIC loop_hsync:
+    set y, 15
+    wait 0 PIN, 0  [9]
+d2: jmp y--, d2    [14]      ; wait 16*15 + 10
+    jmp PIN, loop_hsync      ; too short (high after ~251clocks ~3.35us, looks like a short sync pulse)
+    set y, 24
+d3: jmp y--, d3    [26]      ; wait from low total of 10 + 16*15 + 2 + 25*27 = 927 ~ 12.4us
+    jmp PIN, lh_cont         ; sync high, detected an hsync pulse
+    wait 1 PIN, 0            ; a long (vsync) pulse: wait out until its end
+    set x, skipHsyncs        ; ignore up to and including hsync on line 22 (say)
+    jmp loop_hsync
+lh_cont:
+    jmp x--, loop_hsync      ; loop until skipped (skipHsyncs + 1) lines with hsyncs
+
+    mov x, isr               ; isr prepared with 287 (or number of lines - 1)
+
+PUBLIC wait_next_hsync:
+    wait 0 PIN, 0
+PUBLIC hshift:
+    set y, hshiftA [hshiftC]
+d4: jmp y--, d4 [hshiftB]    ; from after wait until out PINS should be hsync + back porch ~ 10.4us = 780 clocks
+    jmp PIN, next_line       ; sync still low (unusual): a vsync pulse, wrap to start
+.wrap
 
 .program osd_tx_ntsc
 
@@ -128,39 +120,6 @@ osrPath:
 .define firstDisplayLine 27
 .define skipHsyncs firstDisplayLine - 11
 
-start:
-    irq 0                    ; set IRQ, don't wait (signal for DMA to restart)
-await_vsync:
-    wait 1 PIN, 0            ; wait for high on the sync pin
-detected_vsync:
-    wait 0 PIN, 0            ; transition to low on the sync pin, then delay
-    set  y, 22     [12]
-d1: jmp  y--, d1   [31]
-    jmp PIN, await_vsync     ; too short (high after 750 clocks = 10us), wasn't vsync
-
-    wait 1 PIN, 0            ; wait out until end of that long pulse
-    set x, skipHsyncs        ; ignore up to and including hsync on line 22 (say)
-loop_hsync:
-    set y, 15
-    wait 0 PIN, 0  [9]
-d2: jmp y--, d2    [14]      ; wait 16*15 + 10
-    jmp PIN, loop_hsync      ; too short (high after ~251clocks ~3.35us, looks like a short sync pulse)
-    set y, 24
-d3: jmp y--, d3    [26]      ; wait from low total of 10 + 16*15 + 2 + 25*27 = 927 ~ 12.4us
-    jmp PIN, lh_cont         ; sync high, detected an hsync pulse
-    jmp loop_hsync           ; still amongst the (long) vsync pulses, don't count it, look again for hsync
-lh_cont:
-    jmp x--, loop_hsync      ; loop until skipped (skipHsyncs + 1) lines with hsyncs
-
-    mov x, isr               ; isr prepared with 233 (number of lines - 1)
-
-wait_next_hsync:
-    wait 0 PIN, 0
-    set y, hshiftA [hshiftC]
-d4: jmp y--, d4 [hshiftB]    ; from after wait until out PINS should be hsync + back porch ~ 10.4us = 780 clocks
-    jmp PIN, next_line
-    jmp start                ; (unusual) sync still low, suppose we are in a vsync pulse
-
 next_line:
     set y, wordCount         ; (num words of pixel data in line) - 1
 
@@ -175,7 +134,36 @@ osrPath:
 
     set PINS, 0
     jmp x--, wait_next_hsync
-; that's a wrap
+    ; after the last line: fall through to start
+
+.wrap_target
+PUBLIC start:
+    irq 0                    ; set IRQ, don't wait (signal for DMA to restart)
+    wait 1 PIN, 0            ; wait for high on the sync pin
+    mov x, !null             ; no line count before a vertical sync pulse
+loop_hsync:
+    set y, 15
+    wait 0 PIN, 0  [9]
+d2: jmp y--, d2    [14]      ; wait 16*15 + 10
+    jmp PIN, loop_hsync      ; too short (high after ~251clocks ~3.35us, looks like a short sync pulse)
+    set y, 24
+d3: jmp y--, d3    [26]      ; wait from low total of 10 + 16*15 + 2 + 25*27 = 927 ~ 12.4us
+    jmp PIN, lh_cont         ; sync high, detected an hsync pulse
+    wait 1 PIN, 0            ; a long (vsync) pulse: wait out until its end
+    set x, skipHsyncs        ; ignore up to and including hsync on line 22 (say)
+    jmp loop_hsync
+lh_cont:
+    jmp x--, loop_hsync      ; loop until skipped (skipHsyncs + 1) lines with hsyncs
+
+    mov x, isr               ; isr prepared with 233 (number of lines - 1)
+
+PUBLIC wait_next_hsync:
+    wait 0 PIN, 0
+PUBLIC hshift:
+    set y, hshiftA [hshiftC]
+d4: jmp y--, d4 [hshiftB]    ; from after wait until out PINS should be hsync + back porch ~ 10.4us = 780 clocks
+    jmp PIN, next_line       ; sync still low (unusual): a vsync pulse, wrap to start
+.wrap
 
 
 .program osd_count_sync
