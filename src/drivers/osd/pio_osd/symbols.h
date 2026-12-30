@@ -38,7 +38,10 @@
 
 #define OSD_SYMBOL_MAH            0x07
 #define OSD_SYMBOL_M              0x0C
+#define OSD_SYMBOL_AH_LINE_LEFT   0x26
+#define OSD_SYMBOL_AH_LINE_RIGHT  0x27
 #define OSD_SYMBOL_ARROW_UP       0x60
+#define OSD_SYMBOL_AH_CENTER      0x7E
 #define OSD_SYMBOL_BATT_FULL      0x90
 #define OSD_SYMBOL_BATT_5         0x91
 #define OSD_SYMBOL_BATT_4         0x92

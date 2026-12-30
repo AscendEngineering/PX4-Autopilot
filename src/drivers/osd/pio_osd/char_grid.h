@@ -68,6 +68,10 @@ public:
 	/** Draw a string. The part to the right of the last column is ignored. @return false when the start is not in the grid */
 	bool write(uint8_t x, uint8_t y, const char *s);
 
+	/** Draw one character on top of the cell: the transparent pixels of the glyph keep what is in the cell.
+	 *  @return false, with nothing drawn, when the cell is not in the grid */
+	bool overlay(uint8_t x, uint8_t y, uint8_t c);
+
 	/** Make the full framebuffer transparent. */
 	void clear() { pio_osd::clear(_canvas); }
 

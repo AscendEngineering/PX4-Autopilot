@@ -89,6 +89,31 @@ bool CharGrid::write(uint8_t x, uint8_t y, uint8_t c)
 	return true;
 }
 
+bool CharGrid::overlay(uint8_t x, uint8_t y, uint8_t c)
+{
+	if (x >= COLS || y >= rows()) {
+		return false;
+	}
+
+	const uint8_t *glyph = &_font[c * GLYPH_BYTES];
+
+	for (unsigned line = 0; line < CELL_LINES; line++) {
+		uint8_t *out = reinterpret_cast<uint8_t *>(&_canvas.fb[(y * CELL_LINES + line) * LINE_WORDS]) + x * CELL_BYTES;
+
+		for (unsigned i = 0; i < CELL_BYTES; i++) {
+			const uint8_t pixels = _lut[glyph[i]];
+			/* Bit 1 of a pair is OSD_EN: it is set for a black or a white pixel */
+			const uint8_t mask = (uint8_t)(((pixels >> 1) & 0x55) * 3);
+
+			out[i] = (uint8_t)((out[i] & ~mask) | pixels);
+		}
+
+		glyph += CELL_BYTES;
+	}
+
+	return true;
+}
+
 bool CharGrid::write(uint8_t x, uint8_t y, const char *s)
 {
 	if (x >= COLS || y >= rows()) {

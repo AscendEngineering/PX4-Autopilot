@@ -325,6 +325,11 @@ void PioOsd::update_fields()
 		uint8_t center_x = 15; 
 		uint8_t center_y = (_grid.rows() - 5) / 2;
 		add_pitch_roll(center_x, center_y, _attitude_q);
+
+		/* Fixed crosshair on the centre of the horizon. The horizon clears its cells, thus draw it after the horizon. */
+		_grid.overlay(center_x - 1, center_y, OSD_SYMBOL_AH_LINE_LEFT);
+		_grid.overlay(center_x, center_y, OSD_SYMBOL_AH_CENTER);
+		_grid.overlay(center_x + 1, center_y, OSD_SYMBOL_AH_LINE_RIGHT);
 	} else {
 		clear_line(6, 15, ATTITUDE_INDICATOR_WIDTH);
 	}
