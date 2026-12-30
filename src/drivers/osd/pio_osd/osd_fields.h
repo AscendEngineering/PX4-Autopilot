@@ -32,7 +32,7 @@
  ****************************************************************************/
 
 
-/** @file osd_fields.h Positions of the OSD fields that are different for PAL and NTSC. No PX4 or NuttX dependency. */
+/** @file osd_fields.h The OSD elements: the bit and the position of each one. No PX4 or NuttX dependency. */
 
 #pragma once
 
@@ -54,6 +54,63 @@ static inline FieldRows field_rows(uint8_t rows)
 	}
 
 	return {static_cast<uint8_t>(rows - 2), static_cast<uint8_t>(rows - 1)};
+}
+
+/** The value is the bit of the element in OSD_PIO_SYMBOLS. Add a new element before Count. */
+enum class Element : uint8_t {
+	Battery = 0,
+	Altitude,
+	Horizon,
+	Crosshair,
+	FlightMode,
+	FlightTime,
+	HomeDistance,
+	GpsSatellites,
+	Heading,
+	Rssi,
+	Count
+};
+
+struct Cell {
+	uint8_t x;
+	uint8_t y;
+};
+
+static inline bool element_enabled(uint32_t symbols, Element element)
+{
+	return (symbols & (1u << static_cast<uint8_t>(element))) != 0;
+}
+
+/** First cell of an element. For the horizon and the crosshair it is the centre cell. */
+static inline Cell element_cell(Element element, uint8_t rows)
+{
+	static constexpr uint8_t LEFT = 1;
+	static constexpr uint8_t RIGHT = 22;
+	static constexpr uint8_t CENTRE = 15;
+
+	switch (element) {
+	case Element::Battery: return {LEFT, 1};
+
+	case Element::Altitude: return {LEFT, 3};
+
+	case Element::Horizon:
+	case Element::Crosshair: return {CENTRE, static_cast<uint8_t>((rows - 5) / 2)};
+
+	case Element::FlightMode: return {0, field_rows(rows).flight_mode};
+
+	case Element::FlightTime: return {LEFT, field_rows(rows).flight_time};
+
+	case Element::Rssi: return {RIGHT, 1};
+
+	case Element::GpsSatellites: return {RIGHT, 2};
+
+	case Element::HomeDistance: return {RIGHT, 3};
+
+	case Element::Heading: return {CENTRE - 2, 1};
+
+	case Element::Count:
+	default: return {0, 0};
+	}
 }
 
 } // namespace pio_osd

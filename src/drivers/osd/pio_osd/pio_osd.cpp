@@ -43,9 +43,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "osd_fields.h"
 #include "osd_font.h"
 #include "symbols.h"
+#include <lib/geo/geo.h>
 #include <lib/mathlib/mathlib.h>
 #include <matrix/math.hpp>
 
@@ -54,9 +54,27 @@ using namespace time_literals;
 /* The fields change at this rate, the same as the atxxxx driver */
 static constexpr uint32_t OSD_UPDATE_INTERVAL{50_ms};
 
+/* The horizon line is in a square of cells with this distance from the centre cell */
+static constexpr int HORIZON_HALF_CELLS = 4;
+
+/* The sequence is the draw sequence. The horizon clears its square: the elements in the square come after it. */
+const PioOsd::ElementDraw PioOsd::ELEMENTS[] = {
+	{pio_osd::Element::Battery, &PioOsd::draw_battery},
+	{pio_osd::Element::Altitude, &PioOsd::draw_altitude},
+	{pio_osd::Element::Horizon, &PioOsd::draw_horizon},
+	{pio_osd::Element::Crosshair, &PioOsd::draw_crosshair},
+	{pio_osd::Element::Heading, &PioOsd::draw_heading},
+	{pio_osd::Element::FlightMode, &PioOsd::draw_flight_mode},
+	{pio_osd::Element::FlightTime, &PioOsd::draw_flight_time},
+	{pio_osd::Element::Rssi, &PioOsd::draw_rssi},
+	{pio_osd::Element::GpsSatellites, &PioOsd::draw_gps_satellites},
+	{pio_osd::Element::HomeDistance, &PioOsd::draw_home_distance},
+};
+
 ModuleBase::Descriptor PioOsd::desc{task_spawn, custom_command, print_usage};
 
 PioOsd::PioOsd() :
+	ModuleParams(nullptr),
 	ScheduledWorkItem(MODULE_NAME, px4::wq_configurations::lp_default),
 	_canvas{pio_osd_framebuffer(), pio_osd_lines()},
 	_grid(_canvas, pio_osd::osd_font)
@@ -134,6 +152,34 @@ void PioOsd::update_topics()
 		_vehicle_attitude_valid = true;
 	}
 
+	if (_home_position_sub.updated()) {
+		home_position_s home{};
+		_home_position_sub.copy(&home);
+		_home_lat = home.lat;
+		_home_lon = home.lon;
+		_home_valid = home.valid_hpos;
+	}
+
+	if (_global_position_sub.updated()) {
+		vehicle_global_position_s global_position{};
+		_global_position_sub.copy(&global_position);
+		_global_lat = global_position.lat;
+		_global_lon = global_position.lon;
+		_global_position_valid = global_position.lat_lon_valid;
+	}
+
+	if (_vehicle_gnss_sub.updated()) {
+		vehicle_gnss_s gnss{};
+		_vehicle_gnss_sub.copy(&gnss);
+		_satellites_used = gnss.receiver.satellites_used;
+		_gnss_valid = true;
+	}
+
+	if (_input_rc_sub.updated()) {
+		input_rc_s input_rc{};
+		_input_rc_sub.copy(&input_rc);
+		_rssi = input_rc.rc_lost ? -1 : input_rc.rssi;
+	}
 }
 
 void PioOsd::clear_line(uint8_t pos_x, uint8_t pos_y, int length)
@@ -168,8 +214,18 @@ void PioOsd::add_string_centered(const char *str, uint8_t pos_y, int max_length)
 	}
 }
 
-void PioOsd::add_battery_info(uint8_t pos_x, uint8_t pos_y)
+void PioOsd::draw_battery(const pio_osd::Cell &cell)
 {
+	static constexpr int FIELD_WIDTH = 10;
+	const uint8_t pos_x = cell.x;
+	const uint8_t pos_y = cell.y;
+
+	if (!_battery_valid) {
+		clear_line(pos_x, pos_y, FIELD_WIDTH);
+		clear_line(pos_x, pos_y + 1, FIELD_WIDTH);
+		return;
+	}
+
 	char buf[10];
 
 	char batt_symbol = OSD_SYMBOL_BATT_EMPTY;
@@ -202,23 +258,117 @@ void PioOsd::add_battery_info(uint8_t pos_x, uint8_t pos_y)
 	_grid.write(pos_x + 6, pos_y + 1, (uint8_t)OSD_SYMBOL_MAH);
 }
 
-void PioOsd::add_altitude(uint8_t pos_x, uint8_t pos_y)
+void PioOsd::draw_altitude(const pio_osd::Cell &cell)
 {
+	if (!_local_position_valid) {
+		clear_line(cell.x, cell.y, 10);
+		return;
+	}
+
 	char buf[16];
 
 	snprintf(buf, sizeof(buf), "%c%5.2f%c ", OSD_SYMBOL_ARROW_UP, (double)_local_position_z, OSD_SYMBOL_M);
-	_grid.write(pos_x, pos_y, buf);
+	_grid.write(cell.x, cell.y, buf);
 }
 
-void PioOsd::add_flight_time(float flight_time, uint8_t pos_x, uint8_t pos_y)
+void PioOsd::draw_flight_time(const pio_osd::Cell &cell)
 {
+	if (_arming_state != vehicle_status_s::ARMING_STATE_ARMED) {
+		clear_line(cell.x, cell.y, 10);
+		return;
+	}
+
 	char buf[12];
+	const float flight_time = (float)(hrt_absolute_time() - _arming_timestamp) / 1e6f;
 
 	snprintf(buf, sizeof(buf), "%c%5.1f ", OSD_SYMBOL_FLIGHT_TIME, (double)flight_time);
-	_grid.write(pos_x, pos_y, buf);
+	_grid.write(cell.x, cell.y, buf);
 }
 
-void PioOsd::add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]) {
+/* The flight mode shows when the vehicle is not armed, as in the atxxxx driver */
+void PioOsd::draw_flight_mode(const pio_osd::Cell &cell)
+{
+	static constexpr int FLIGHT_MODE_WIDTH = 14;
+	const bool armed = (_arming_state == vehicle_status_s::ARMING_STATE_ARMED);
+
+	add_string_centered(armed ? "" : get_flight_mode(_nav_state), cell.y, FLIGHT_MODE_WIDTH);
+}
+
+void PioOsd::draw_crosshair(const pio_osd::Cell &cell)
+{
+	_grid.overlay(cell.x - 1, cell.y, OSD_SYMBOL_AH_LINE_LEFT);
+	_grid.overlay(cell.x, cell.y, OSD_SYMBOL_AH_CENTER);
+	_grid.overlay(cell.x + 1, cell.y, OSD_SYMBOL_AH_LINE_RIGHT);
+}
+
+void PioOsd::draw_heading(const pio_osd::Cell &cell)
+{
+	char buf[16];
+
+	if (_vehicle_attitude_valid) {
+		int heading = (int)lroundf(math::degrees(matrix::Eulerf(matrix::Quatf(_attitude_q)).psi()));
+		heading = ((heading % 360) + 360) % 360;
+		snprintf(buf, sizeof(buf), "%3d%c", heading, OSD_SYMBOL_DEGREE);
+
+	} else {
+		snprintf(buf, sizeof(buf), "---%c", OSD_SYMBOL_DEGREE);
+	}
+
+	_grid.write(cell.x, cell.y, buf);
+}
+
+void PioOsd::draw_rssi(const pio_osd::Cell &cell)
+{
+	char buf[16];
+
+	if (_rssi >= 0) {
+		snprintf(buf, sizeof(buf), "%c%3d%%", OSD_SYMBOL_RSSI, (int)math::min(_rssi, (int32_t)input_rc_s::RSSI_MAX));
+
+	} else {
+		snprintf(buf, sizeof(buf), "%c---%%", OSD_SYMBOL_RSSI);
+	}
+
+	_grid.write(cell.x, cell.y, buf);
+}
+
+void PioOsd::draw_gps_satellites(const pio_osd::Cell &cell)
+{
+	char buf[16];
+
+	if (_gnss_valid) {
+		snprintf(buf, sizeof(buf), "%c%c%2u", OSD_SYMBOL_SAT_L, OSD_SYMBOL_SAT_R, (unsigned)math::min(_satellites_used, (uint8_t)99));
+
+	} else {
+		snprintf(buf, sizeof(buf), "%c%c--", OSD_SYMBOL_SAT_L, OSD_SYMBOL_SAT_R);
+	}
+
+	_grid.write(cell.x, cell.y, buf);
+}
+
+void PioOsd::draw_home_distance(const pio_osd::Cell &cell)
+{
+	char buf[16];
+
+	if (_home_valid && _global_position_valid) {
+		const float distance = get_distance_to_next_waypoint(_global_lat, _global_lon, _home_lat, _home_lon);
+		snprintf(buf, sizeof(buf), "%c%5d%c", OSD_SYMBOL_HOME, (int)math::min(distance, 99999.f), OSD_SYMBOL_M);
+
+	} else {
+		snprintf(buf, sizeof(buf), "%c  ---%c", OSD_SYMBOL_HOME, OSD_SYMBOL_M);
+	}
+
+	_grid.write(cell.x, cell.y, buf);
+}
+
+void PioOsd::draw_horizon(const pio_osd::Cell &cell)
+{
+	if (!_vehicle_attitude_valid) {
+		return;
+	}
+
+	const uint8_t pos_x = cell.x;
+	const uint8_t pos_y = cell.y;
+	const float *q = _attitude_q;
 	matrix::Eulerf euler_attitude = matrix::Quatf(q);
 	// Invert roll to fix direction
 	double roll_rad = (double)euler_attitude.phi();
@@ -233,9 +383,9 @@ void PioOsd::add_pitch_roll(uint8_t pos_x, uint8_t pos_y, float q[4]) {
 	float ky = sinf(roll_rad);
 	float kx = cosf(roll_rad);
 
-	// Clear a larger area (15x15) to prevent ghosting during extreme attitudes
-	for (int dy = -7; dy <= 7; dy++) {
-		for (int dx = -7; dx <= 7; dx++) {
+	/* Clear the square of the line. The cells that are not in the grid are ignored. */
+	for (int dy = -HORIZON_HALF_CELLS; dy <= HORIZON_HALF_CELLS; dy++) {
+		for (int dx = -HORIZON_HALF_CELLS; dx <= HORIZON_HALF_CELLS; dx++) {
 			_grid.write(pos_x + dx, pos_y + dy, (uint8_t)' ');
 		}
 	}
@@ -298,53 +448,15 @@ const char *PioOsd::get_flight_mode(uint8_t nav_state)
 	}
 }
 
-/* The fields and positions of the atxxxx driver. The grid ignores a cell that is not in the visible rows. */
 void PioOsd::update_fields()
 {
-	static constexpr int FIELD_WIDTH = 10;
-	static constexpr int FLIGHT_MODE_WIDTH = 14;
-	static constexpr int ATTITUDE_INDICATOR_WIDTH = 18;
-	const pio_osd::FieldRows rows = pio_osd::field_rows(_grid.rows());
+	const uint8_t rows = _grid.rows();
 
-	if (_battery_valid) {
-		add_battery_info(1, 1);
-
-	} else {
-		clear_line(1, 1, FIELD_WIDTH);
-		clear_line(1, 2, FIELD_WIDTH);
+	for (const ElementDraw &entry : ELEMENTS) {
+		if (pio_osd::element_enabled(_drawn_symbols, entry.element)) {
+			(this->*entry.draw)(pio_osd::element_cell(entry.element, rows));
+		}
 	}
-
-	if (_local_position_valid) {
-		add_altitude(1, 3);
-	} else {
-		clear_line(1, 3, FIELD_WIDTH);
-	}
-
-	if (_vehicle_attitude_valid) {
-		// Center AH: (30-9)/2 = 10.5 -> 11 for better visual centering
-		uint8_t center_x = 15; 
-		uint8_t center_y = (_grid.rows() - 5) / 2;
-		add_pitch_roll(center_x, center_y, _attitude_q);
-
-		/* Fixed crosshair on the centre of the horizon. The horizon clears its cells, thus draw it after the horizon. */
-		_grid.overlay(center_x - 1, center_y, OSD_SYMBOL_AH_LINE_LEFT);
-		_grid.overlay(center_x, center_y, OSD_SYMBOL_AH_CENTER);
-		_grid.overlay(center_x + 1, center_y, OSD_SYMBOL_AH_LINE_RIGHT);
-	} else {
-		clear_line(6, 15, ATTITUDE_INDICATOR_WIDTH);
-	}
-
-	const char *flight_mode = "";
-
-	if (_arming_state == vehicle_status_s::ARMING_STATE_ARMED) {
-		add_flight_time((float)(hrt_absolute_time() - _arming_timestamp) / 1e6f, 1, rows.flight_time);
-
-	} else {
-		clear_line(1, rows.flight_time, FIELD_WIDTH);
-		flight_mode = get_flight_mode(_nav_state);
-	}
-
-	add_string_centered(flight_mode, rows.flight_mode, FLIGHT_MODE_WIDTH);
 }
 
 void PioOsd::Run()
@@ -358,6 +470,20 @@ void PioOsd::Run()
 
 	bool redraw = _first_run;
 	_first_run = false;
+
+	if (_parameter_update_sub.updated()) {
+		parameter_update_s parameter_update;
+		_parameter_update_sub.copy(&parameter_update);
+		updateParams();
+	}
+
+	/* An element that is set to off must go: draw the full picture again */
+	const uint32_t symbols = (uint32_t)_param_osd_pio_symbols.get();
+
+	if (symbols != _drawn_symbols) {
+		_drawn_symbols = symbols;
+		redraw = true;
+	}
 
 	pio_osd_status_s status;
 	pio_osd_get_status(&status, false);
@@ -493,8 +619,10 @@ int PioOsd::print_usage(const char *reason)
 Analog OSD for boards with an RP2350 and no OSD chip. A PIO state machine,
 locked to the sync of the camera, shows a framebuffer on the camera video.
 
-The driver shows the battery voltage and the used capacity, the altitude, and
-the flight time (armed) or the flight mode (disarmed).
+The parameter OSD_PIO_SYMBOLS selects the elements: the battery voltage and the
+used capacity, the altitude, the artificial horizon, the crosshair, the flight
+time (armed) or the flight mode (disarmed), the distance to home, the GPS
+satellite count, the heading and the RSSI.
 
 The video standard (PAL or NTSC) comes from the field rate of the camera.
 The parameter OSD_PIO_EN starts the driver at boot.

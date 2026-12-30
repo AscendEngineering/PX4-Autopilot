@@ -50,5 +50,6 @@ px4_add_module(
 		params.yaml
 	DEPENDS
 		arch_pio_osd
+		geo
 		px4_work_queue
 	)
