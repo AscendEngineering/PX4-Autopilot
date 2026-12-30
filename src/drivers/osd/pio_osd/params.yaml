@@ -27,7 +27,7 @@ parameters:
         5: Flight time
         6: Distance to home
         7: GPS satellite count
-        8: Heading
+        8: Heading (compass tape)
         9: RSSI
       min: 0
       max: 1023

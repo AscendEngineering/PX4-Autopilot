@@ -38,6 +38,8 @@
 
 #include <stdint.h>
 
+#include "symbols.h"
+
 namespace pio_osd
 {
 
@@ -81,6 +83,24 @@ static inline bool element_enabled(uint32_t symbols, Element element)
 	return (symbols & (1u << static_cast<uint8_t>(element))) != 0;
 }
 
+/** Cells of the compass tape. The centre cell shows the heading. */
+static constexpr uint8_t COMPASS_WIDTH = 9;
+
+/** Symbol of a compass tape cell. One cell is 22.5 degrees; heading_deg is 0 to 359. */
+static inline uint8_t compass_symbol(int heading_deg, uint8_t index)
+{
+	static constexpr uint8_t POINTS[4] = {
+		OSD_SYMBOL_HEADING_N, OSD_SYMBOL_HEADING_E, OSD_SYMBOL_HEADING_S, OSD_SYMBOL_HEADING_W
+	};
+	const int step = ((heading_deg * 2 + 22) / 45 + index + 16 - COMPASS_WIDTH / 2) % 16;
+
+	if (step % 4 == 0) {
+		return POINTS[step / 4];
+	}
+
+	return (step % 2 == 0) ? OSD_SYMBOL_HEADING_TICK : OSD_SYMBOL_HEADING_LINE;
+}
+
 /** First cell of an element. For the horizon and the crosshair it is the centre cell. */
 static inline Cell element_cell(Element element, uint8_t rows)
 {
@@ -106,7 +126,7 @@ static inline Cell element_cell(Element element, uint8_t rows)
 
 	case Element::HomeDistance: return {RIGHT, 3};
 
-	case Element::Heading: return {CENTRE - 2, 1};
+	case Element::Heading: return {CENTRE - COMPASS_WIDTH / 2, 1};
 
 	case Element::Count:
 	default: return {0, 0};

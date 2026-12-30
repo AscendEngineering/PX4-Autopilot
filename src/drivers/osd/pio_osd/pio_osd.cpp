@@ -303,18 +303,21 @@ void PioOsd::draw_crosshair(const pio_osd::Cell &cell)
 
 void PioOsd::draw_heading(const pio_osd::Cell &cell)
 {
-	char buf[16];
+	if (!_vehicle_attitude_valid) {
+		for (uint8_t i = 0; i < pio_osd::COMPASS_WIDTH; i++) {
+			_grid.write(cell.x + i, cell.y, (uint8_t)' ');
+		}
 
-	if (_vehicle_attitude_valid) {
-		int heading = (int)lroundf(math::degrees(matrix::Eulerf(matrix::Quatf(_attitude_q)).psi()));
-		heading = ((heading % 360) + 360) % 360;
-		snprintf(buf, sizeof(buf), "%3d%c", heading, OSD_SYMBOL_DEGREE);
-
-	} else {
-		snprintf(buf, sizeof(buf), "---%c", OSD_SYMBOL_DEGREE);
+		_grid.write(cell.x + pio_osd::COMPASS_WIDTH / 2 - 1, cell.y, "---");
+		return;
 	}
 
-	_grid.write(cell.x, cell.y, buf);
+	int heading = (int)lroundf(math::degrees(matrix::Eulerf(matrix::Quatf(_attitude_q)).psi()));
+	heading = ((heading % 360) + 360) % 360;
+
+	for (uint8_t i = 0; i < pio_osd::COMPASS_WIDTH; i++) {
+		_grid.write(cell.x + i, cell.y, pio_osd::compass_symbol(heading, i));
+	}
 }
 
 void PioOsd::draw_rssi(const pio_osd::Cell &cell)
